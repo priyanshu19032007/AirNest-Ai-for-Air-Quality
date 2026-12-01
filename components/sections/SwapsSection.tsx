@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Check, Flag, Sparkles } from 'lucide-react';
 import { clsx } from 'clsx';
+import type { UserProfile } from '@/lib/schema';
 import { useBudgetStore } from '@/store/useBudget';
 import { useProfileStore } from '@/store/useProfile';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -20,7 +21,6 @@ interface SwapItem {
   weeklyCo2SavedKg: number;
   weeklyPm25Saved: string;
   why: string;
-  tailoredFor?: string;
 }
 
 const SWAPS: SwapItem[] = [
@@ -30,10 +30,10 @@ const SWAPS: SwapItem[] = [
     after: 'Metro / AC Bus / Neighbour Carpool',
     cost: 'Saves ₹400–₹900/wk',
     effort: 'Low',
-    healthImpact: '−65% traffic fumes breathed',
+    healthImpact: 'Cuts traffic fumes breathed by ~65%',
     communityImpact: 'Removes ~120 km tailpipe smoke/wk',
-    weeklyCo2SavedKg: 14.5,
-    weeklyPm25Saved: '~6.2 g traffic smoke avoided',
+    weeklyCo2SavedKg: 15,
+    weeklyPm25Saved: '~6 g traffic smoke avoided',
     why: 'Slow road traffic creates thick smoke pockets 3–5× dirtier than normal city air.',
   },
   {
@@ -44,8 +44,8 @@ const SWAPS: SwapItem[] = [
     effort: 'Low',
     healthImpact: 'Keeps lungs active during clean hours',
     communityImpact: 'Zero cold-engine smoke',
-    weeklyCo2SavedKg: 5.2,
-    weeklyPm25Saved: '~2.1 g engine-start soot',
+    weeklyCo2SavedKg: 5,
+    weeklyPm25Saved: '~2 g engine-start soot',
     why: 'Short vehicle trips make the most soot right when a cold engine starts up.',
   },
   {
@@ -54,9 +54,9 @@ const SWAPS: SwapItem[] = [
     after: 'Electric Induction + Covered Pans',
     cost: '₹1,800–₹3,200 one-time',
     effort: 'Medium',
-    healthImpact: '−55% kitchen smoke & fumes',
+    healthImpact: 'Cuts kitchen smoke by ~55%',
     communityImpact: 'Zero kitchen chimney smoke',
-    weeklyCo2SavedKg: 9.8,
+    weeklyCo2SavedKg: 10,
     weeklyPm25Saved: '~28 µg/m³ indoor peak drop',
     why: 'Induction cooks with heat directly inside the pot and makes zero open-flame smoke indoors.',
   },
@@ -68,7 +68,7 @@ const SWAPS: SwapItem[] = [
     effort: 'Low',
     healthImpact: 'Stops toxic black leaf smoke',
     communityImpact: 'Keeps 50+ nearby homes smoke-free',
-    weeklyCo2SavedKg: 11.0,
+    weeklyCo2SavedKg: 11,
     weeklyPm25Saved: '~45 g burning smoke prevented',
     why: 'Smoldering damp winter leaves blow heavy smoke straight into nearby ground-floor bedrooms.',
   },
@@ -78,9 +78,9 @@ const SWAPS: SwapItem[] = [
     after: 'Warm LED Diya Lights + Music',
     cost: 'Saves ₹1,000–₹3,000',
     effort: 'Low',
-    healthImpact: 'Avoids 500+ µg/m³ toxic dust spikes',
+    healthImpact: 'Avoids toxic dust spikes',
     communityImpact: 'Keeps kids & elderly breathing easy',
-    weeklyCo2SavedKg: 8.4,
+    weeklyCo2SavedKg: 8,
     weeklyPm25Saved: 'Prevents 400+ µg/m³ night spike',
     why: 'Firecrackers fill winter air with harmful metallic smoke that stays trapped near homes all night.',
   },
@@ -92,8 +92,8 @@ const SWAPS: SwapItem[] = [
     effort: 'Medium',
     healthImpact: 'Zero indoor carbon monoxide & soot',
     communityImpact: 'Stops night wood-smoke smell',
-    weeklyCo2SavedKg: 18.0,
-    weeklyPm25Saved: '−95% indoor heating soot',
+    weeklyCo2SavedKg: 18,
+    weeklyPm25Saved: 'Removes indoor heating soot',
     why: 'Burning coal or wood inside closed rooms builds dangerous fumes; oil heaters warm quietly with zero smoke.',
   },
   {
@@ -104,11 +104,59 @@ const SWAPS: SwapItem[] = [
     effort: 'Low',
     healthImpact: 'Fresher seasonal greens & fruits',
     communityImpact: 'Fewer heavy diesel delivery trucks',
-    weeklyCo2SavedKg: 4.6,
-    weeklyPm25Saved: '~1.4 g truck diesel soot',
+    weeklyCo2SavedKg: 5,
+    weeklyPm25Saved: '~1 g truck diesel soot',
     why: 'Heavy diesel trucks make huge amounts of black soot; local seasonal food needs much shorter travel.',
   },
 ];
+
+function scoreSwapRelevance(swapId: string, profile: UserProfile): number {
+  let score = 0;
+
+  if (swapId === 'swap-induction') {
+    if (profile.cookingFuel === 'biomass') score += 50;
+    if (profile.areaType === 'village') score += 20;
+    if (profile.devices.includes('none')) score += 10;
+  }
+
+  if (swapId === 'swap-metro') {
+    if (profile.commuteMode === 'car' || profile.commuteMode === 'two-wheeler') score += 45;
+    if (profile.areaType === 'city') score += 15;
+  }
+
+  if (swapId === 'swap-cycle') {
+    if (profile.commuteMode === 'bike' || profile.commuteMode === 'walk') score += 30;
+    if (profile.areaType === 'town') score += 15;
+  }
+
+  if (swapId === 'swap-no-burn') {
+    if (profile.areaType === 'village' || profile.areaType === 'town') score += 35;
+    if (profile.budget === 'zero' || profile.budget === 'low') score += 25;
+  }
+
+  if (swapId === 'swap-festival') {
+    if (
+      profile.members.includes('kids') ||
+      profile.members.includes('asthma') ||
+      profile.members.includes('elderly')
+    ) {
+      score += 28;
+    }
+    if (profile.budget === 'zero' || profile.budget === 'low') score += 12;
+  }
+
+  if (swapId === 'swap-heating') {
+    if (profile.budget === 'premium' || profile.budget === 'medium') score += 18;
+    if (profile.homeType === 'independent') score += 12;
+  }
+
+  if (swapId === 'swap-local-food') {
+    if (profile.members.includes('pregnant') || profile.members.includes('kids')) score += 14;
+    if (profile.budget === 'zero' || profile.budget === 'low') score += 10;
+  }
+
+  return score;
+}
 
 export function SwapsSection() {
   const t = useTranslations('swaps');
@@ -118,116 +166,120 @@ export function SwapsSection() {
   const toggleCommittedSwap = useBudgetStore((s) => s.toggleCommittedSwap);
   const [reportNote, setReportNote] = useState(false);
 
+  // Conditionally select ONLY the top 2 highest-impact swaps for this household profile
+  const topTwoSwaps = [...SWAPS]
+    .sort((a, b) => scoreSwapRelevance(b.id, profile) - scoreSwapRelevance(a.id, profile))
+    .slice(0, 2);
+
+  const cardSurface =
+    'border border-slate-200/90 bg-slate-50/95 text-slate-800 shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100';
+
   return (
-    <section id="swaps" className="scroll-reveal px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+    <section id="swaps" className="scroll-reveal py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[var(--aqi-accent)]">
+            <p className="text-base font-semibold uppercase tracking-wide text-[var(--aqi-accent)]">
               {t('eyebrow')}
             </p>
             <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">
               {t('title')}
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)] sm:text-base">
-              {t('subtitle')}
+            <p className="mt-2 max-w-2xl text-base text-[var(--text-secondary)]">
+              Showing only the top 2 highest-impact swaps tailored to your profile.
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setReportNote((v) => !v)}
-            className="liquid-glass inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-300 bg-slate-50 px-5 py-2.5 text-base font-semibold text-slate-800 shadow-sm hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
-            <Flag className="h-4 w-4 text-amber-300" />
-            <span>Report Leaf / Waste Burning</span>
+            <Flag className="h-4 w-4 text-amber-500" />
+            <span>Report Open Burning</span>
           </button>
         </div>
 
         {reportNote && (
-          <GlassCard variant="elevated" className="mb-6 border border-amber-400/30 p-4 text-xs">
-            <p className="font-semibold text-amber-200">Civic Reporting Channel (Zero-Burn Action)</p>
-            <p className="mt-1 text-[var(--text-secondary)]">
-              In India, photograph geo-tagged open waste/leaf burning and submit via the{' '}
+          <GlassCard className={`${cardSurface} mb-6 p-6 sm:p-8`}>
+            <p className="text-lg font-semibold text-amber-800 dark:text-amber-300">
+              Civic Reporting Channel
+            </p>
+            <p className="mt-2 text-base leading-relaxed text-slate-800 dark:text-slate-200">
+              Photograph geo-tagged open waste or leaf burning and submit via the{' '}
               <strong>Sameer App (CPCB)</strong>, <strong>Green Delhi / MCD 311</strong>, or your
-              municipal WhatsApp grievance helpline. You can save local authority numbers in Community
-              Mode below.
+              municipal WhatsApp helpline.
             </p>
           </GlassCard>
         )}
 
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {SWAPS.map((swap) => {
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+          {topTwoSwaps.map((swap, index) => {
             const committed = committedSwapIds.includes(swap.id);
-            const isPriority =
-              (swap.id === 'swap-induction' && profile.cookingFuel === 'biomass') ||
-              (swap.id === 'swap-metro' &&
-                (profile.commuteMode === 'car' || profile.commuteMode === 'two-wheeler'));
 
             return (
               <GlassCard
                 key={swap.id}
-                tilt
-                className={clsx(
-                  'flex flex-col justify-between p-5',
-                  isPriority && 'ring-1 ring-[var(--aqi-accent)]',
-                )}
+                className={`${cardSurface} flex flex-col justify-between p-6 sm:p-8`}
               >
                 <div>
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
-                      {isPriority ? '★ Top Match for You' : `Effort: ${swap.effort}`}
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <span className="rounded-full bg-[var(--aqi-badge-bg)] px-3.5 py-1.5 text-base font-semibold text-[var(--aqi-badge-text)]">
+                      Top Match #{index + 1} • {swap.effort} Effort
                     </span>
                     <ExplainWhyPopover
                       title="Swap Science"
                       explanation={swap.why}
-                      metric={`${swap.weeklyCo2SavedKg} kg CO₂/wk • ${swap.weeklyPm25Saved}`}
+                      metric={`~${Math.round(swap.weeklyCo2SavedKg)} kg CO₂/wk • ${swap.weeklyPm25Saved}`}
                     />
                   </div>
 
-                  {/* Before -> After */}
-                  <div className="rounded-2xl bg-black/15 p-3.5 text-xs">
-                    <p className="text-[var(--text-muted)] line-through">{swap.before}</p>
-                    <div className="mt-1.5 flex items-center gap-2 font-semibold text-[var(--aqi-accent)]">
-                      <ArrowRight className="h-4 w-4 shrink-0" />
-                      <span className="text-sm text-[var(--text-primary)]">{swap.after}</span>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/80">
+                    <p className="text-base text-slate-600 line-through dark:text-slate-400">
+                      {swap.before}
+                    </p>
+                    <div className="mt-2 flex items-center gap-2.5 text-lg font-semibold text-slate-900 dark:text-white">
+                      <ArrowRight className="h-5 w-5 shrink-0 text-teal-700 dark:text-[var(--aqi-accent)]" />
+                      <span>{swap.after}</span>
                     </div>
                   </div>
 
-                  <div className="mt-4 space-y-2 text-xs">
-                    <p className="text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">Health:</strong>{' '}
+                  <div className="mt-5 space-y-2 text-base text-slate-800 dark:text-slate-200">
+                    <p>
+                      <strong className="text-slate-900 dark:text-white">Benefit:</strong>{' '}
                       {swap.healthImpact}
                     </p>
-                    <p className="text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">Community:</strong>{' '}
-                      {swap.communityImpact}
-                    </p>
-                    <p className="text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">Cost:</strong> {swap.cost}
+                    <p>
+                      <strong className="text-slate-900 dark:text-white">Cost:</strong> {swap.cost}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/10 pt-3">
-                  <div className="text-[11px] font-semibold text-[var(--aqi-accent)]">
-                    −{swap.weeklyCo2SavedKg} kg CO₂/wk
-                  </div>
+                <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
+                  <span className="text-base font-semibold text-teal-800 dark:text-[var(--aqi-accent)]">
+                    ~{Math.round(swap.weeklyCo2SavedKg)} kg CO₂ saved/wk
+                  </span>
 
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={committed}
                     onClick={() => {
                       toggleCommittedSwap(swap.id);
                       if (!committed) addCleanAirPoints(25);
                     }}
                     className={clsx(
-                      'inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition',
+                      'inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition',
                       committed
-                        ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
-                        : 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] hover:brightness-110',
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]',
                     )}
                   >
-                    {committed ? <Check className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+                    {committed ? (
+                      <Check className="h-5 w-5" />
+                    ) : (
+                      <Sparkles className="h-5 w-5" />
+                    )}
                     <span>{committed ? 'Committed' : 'Commit Swap'}</span>
                   </button>
                 </div>

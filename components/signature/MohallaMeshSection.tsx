@@ -242,10 +242,12 @@ export function MohallaMeshSection() {
   const civicLetter = buildCivicActionLetter({
     recipient,
     cityName: snapshot.location.name,
-    usAqi: snapshot.current.usAqi,
-    pm25: snapshot.current.pm25,
+    usAqi: Math.round(snapshot.current.usAqi),
+    pm25: Math.round(snapshot.current.pm25),
     inversionRisk: snapshot.current.inversionRisk,
   });
+
+  const civicParagraphs = civicLetter.split(/\n{2,}/);
 
   const handleCopyLetter = async () => {
     try {
@@ -277,11 +279,11 @@ export function MohallaMeshSection() {
           <ExplainWhyPopover
             title="Mohalla Privacy Guarantee"
             explanation="GPS is blurred to ~500m blocks before saving, sky photos stay only inside your browser and are never uploaded, and areas only show up once 3+ people report."
-            metric={`Visible areas: ${kAnonymousCells.length} • Official PM2.5: ${snapshot.current.pm25} vs Local Reports Avg: ~${avgCommunityPm} µg/m³`}
+            metric={`Visible areas: ${kAnonymousCells.length} • Official PM2.5: ~${Math.round(snapshot.current.pm25)} vs Local Reports Avg: ~${Math.round(avgCommunityPm)} µg/m³`}
           />
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid items-start gap-6 lg:grid-cols-12">
           {/* Left Google-Maps-Style Interactive Map + Spot Inspector + Reporter */}
           <GlassCard variant="elevated" className="space-y-4 p-5 sm:p-6 lg:col-span-7">
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -290,13 +292,13 @@ export function MohallaMeshSection() {
                   Official API ({snapshot.location.name})
                 </p>
                 <p className="mt-1 text-xl font-bold text-[var(--text-primary)]">
-                  {snapshot.current.pm25} µg/m³
+                  ~{Math.round(snapshot.current.pm25)} µg/m³
                 </p>
               </div>
               <div className="rounded-2xl bg-[var(--aqi-badge-bg)] p-3.5">
                 <p className="text-[var(--text-muted)]">Mohalla Crowd Estimate</p>
                 <p className="mt-1 text-xl font-bold text-[var(--aqi-accent)]">
-                  ~{avgCommunityPm} µg/m³
+                  ~{Math.round(avgCommunityPm)} µg/m³
                 </p>
               </div>
             </div>
@@ -531,47 +533,60 @@ export function MohallaMeshSection() {
             </form>
           </GlassCard>
 
-          {/* Right Column: One-Tap Civic Action Letter */}
-          <GlassCard refraction className="flex flex-col justify-between p-6 lg:col-span-5">
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <FileText className="h-5 w-5 text-[var(--aqi-accent)]" />
-                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                  One-Tap Civic Action Letter
-                </h3>
-              </div>
-
-              <div className="mb-3 grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: 'school', label: 'School' },
-                    { id: 'rwa', label: 'Society RWA' },
-                    { id: 'municipal', label: 'Municipal' },
-                  ] as Array<{ id: CivicRecipient; label: string }>
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setRecipient(item.id)}
-                    className={clsx(
-                      'min-h-[38px] rounded-full text-xs font-semibold transition',
-                      recipient === item.id
-                        ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)]'
-                        : 'bg-white/10 text-[var(--text-secondary)]',
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-black/25 p-4 font-sans text-xs leading-relaxed text-[var(--text-secondary)]">
-                {civicLetter}
-              </pre>
+          {/* Right Column: One-Tap Civic Action Letter (Same Liquid Glass style, zero extra blank gap) */}
+          <GlassCard data-tour="civic-letter" refraction className="p-6 lg:col-span-5">
+            <div className="mb-4 flex items-center gap-2">
+              <FileText className="h-5 w-5 text-[var(--aqi-accent)]" />
+              <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+                One-Tap Civic Action Letter
+              </h3>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <MagneticButton type="button" size="sm" onClick={handleCopyLetter}>
+            <div className="mb-4 grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'school', label: 'School' },
+                  { id: 'rwa', label: 'Society RWA' },
+                  { id: 'municipal', label: 'Municipal' },
+                ] as Array<{ id: CivicRecipient; label: string }>
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRecipient(item.id)}
+                  className={clsx(
+                    'min-h-[40px] rounded-full text-xs font-semibold transition',
+                    recipient === item.id
+                      ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)]'
+                      : 'bg-white/10 text-[var(--text-secondary)] hover:bg-white/15',
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-[420px] overflow-y-auto rounded-2xl bg-black/25 p-5">
+              {civicParagraphs.map((para, idx) => {
+                const trimmed = para.trim();
+                const isSubject = /^Subject:/i.test(trimmed);
+                return (
+                  <p
+                    key={idx}
+                    className={clsx(
+                      'whitespace-pre-line font-sans leading-relaxed text-[var(--text-secondary)]',
+                      idx < civicParagraphs.length - 1 ? 'mb-4' : '',
+                      isSubject ? 'text-sm font-semibold text-[var(--text-primary)]' : 'text-xs',
+                    )}
+                  >
+                    {trimmed}
+                  </p>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <MagneticButton type="button" size="sm" onClick={handleCopyLetter} className="w-full sm:w-auto">
                 {copiedLetter ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 <span>{copiedLetter ? 'Copied Letter!' : 'Copy Civic Letter'}</span>
               </MagneticButton>

@@ -9,6 +9,7 @@ import {
   CalendarClock,
   FlaskConical,
   Globe,
+  HelpCircle,
   Loader2,
   MapPin,
   Moon,
@@ -18,6 +19,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { triggerOnboardingTourRestart } from '@/hooks/useOnboardingTour';
 import { LOCALE_LABELS } from '@/lib/i18n';
 import type { Locale } from '@/lib/schema';
 import { useAirStore } from '@/store/useAir';
@@ -104,15 +106,26 @@ export function Navbar() {
           </div>
 
           <nav aria-label="Primary Navigation" className="relative z-10 hidden items-center gap-1 lg:flex">
-            {navLinks.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
-              >
-                {item.label}
-              </a>
-            ))}
+            {navLinks.map((item) =>
+              item.href === '#assistant-section' ? (
+                <button
+                  key={item.href}
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('airnest:open-ai'))}
+                  className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                >
+                  {item.label}
+                </button>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                >
+                  {item.label}
+                </a>
+              ),
+            )}
             <Link
               href="/brief"
               className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10"
@@ -128,7 +141,7 @@ export function Navbar() {
               onClick={() => setLocationModalOpen(true)}
               aria-label="Current city and live air specs"
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)] ring-1 ring-white/15 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
-              title={`${snapshot.location.name} • US AQI ${snapshot.current.usAqi} • PM2.5 ${snapshot.current.pm25} µg/m³ • ${snapshot.current.temperature}°C • Wind ${snapshot.current.windSpeed} km/h`}
+              title={`${snapshot.location.name} • US AQI ${Math.round(snapshot.current.usAqi)} • PM2.5 ~${Math.round(snapshot.current.pm25)} µg/m³ • ~${Math.round(snapshot.current.temperature)}°C`}
             >
               {isLocating ? (
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--aqi-accent)]" />
@@ -139,7 +152,7 @@ export function Navbar() {
                 {isLocating ? 'Locating...' : snapshot.location.name}
               </span>
               <span className="hidden opacity-90 sm:inline">
-                • {snapshot.current.pm25} µg/m³ • {snapshot.current.temperature}°C
+                • ~{Math.round(snapshot.current.pm25)} µg/m³ • ~{Math.round(snapshot.current.temperature)}°C
               </span>
             </button>
 
@@ -175,6 +188,17 @@ export function Navbar() {
               className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {/* Quick Onboarding Tour Trigger */}
+            <button
+              type="button"
+              onClick={triggerOnboardingTourRestart}
+              aria-label="Restart dashboard guide"
+              title="Dashboard Tour (?)"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+            >
+              <HelpCircle className="h-4 w-4" />
             </button>
 
             {/* Accessibility Popover Toggle */}
@@ -245,7 +269,7 @@ export function Navbar() {
       {/* Mobile Thumb-Friendly Morphing Bottom Glass Pill */}
       <nav
         aria-label="Mobile Quick Navigation"
-        className="pointer-events-none fixed bottom-3 left-3 right-3 z-40 md:hidden"
+        className="pointer-events-none fixed bottom-4 left-3 right-24 z-40 md:hidden"
       >
         <div
           className={clsx(
@@ -263,11 +287,24 @@ export function Navbar() {
             { href: '#assistant-section', label: 'AI', icon: Bot },
           ].map((item) => {
             const Icon = item.icon;
+            if (item.href === '#assistant-section') {
+              return (
+                <button
+                  key={item.href}
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('airnest:open-ai'))}
+                  className="relative z-10 flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium text-[var(--text-secondary)] active:scale-95"
+                >
+                  <Icon className="h-4 w-4 text-[var(--aqi-accent)]" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            }
             return (
               <a
                 key={item.href}
                 href={item.href}
-                className="relative z-10 flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[11px] font-medium text-[var(--text-secondary)] active:scale-95"
+                className="relative z-10 flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium text-[var(--text-secondary)] active:scale-95"
               >
                 <Icon className="h-4 w-4 text-[var(--aqi-accent)]" />
                 <span>{item.label}</span>

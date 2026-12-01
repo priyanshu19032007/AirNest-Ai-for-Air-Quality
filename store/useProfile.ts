@@ -19,6 +19,7 @@ export interface CustomHelpline {
   name: string;
   phone: string;
   category: string;
+  isCustom?: boolean;
 }
 
 interface ProfileState {
@@ -55,6 +56,7 @@ interface ProfileState {
   addCleanAirPoints: (pts: number) => void;
   toggleHeroMission: (missionId: string) => void;
   addCustomHelpline: (item: Omit<CustomHelpline, 'id'>) => void;
+  removeCustomHelpline: (id: string) => void;
 }
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -155,8 +157,12 @@ export const useProfileStore = create<ProfileState>()(
         set((state) => ({
           customHelplines: [
             ...state.customHelplines,
-            { ...item, id: `helpline-${Date.now()}` },
+            { ...item, id: `helpline-${Date.now()}`, isCustom: true },
           ],
+        })),
+      removeCustomHelpline: (id) =>
+        set((state) => ({
+          customHelplines: state.customHelplines.filter((item) => item.id !== id),
         })),
     }),
     {

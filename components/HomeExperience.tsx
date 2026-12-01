@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -11,19 +12,78 @@ import { ScrollProgressRail } from '@/components/ui/ScrollProgressRail';
 import { LocationModal } from '@/components/hero/LocationModal';
 import { HeroSection } from '@/components/sections/HeroSection';
 import { OnboardingSection } from '@/components/sections/OnboardingSection';
-import { InhaledDoseSection } from '@/components/signature/InhaledDoseSection';
-import { HomeTwin } from '@/components/home/HomeTwin';
-import { RoutineSection } from '@/components/sections/RoutineSection';
-import { IndoorLabSection } from '@/components/sections/IndoorLabSection';
-import { SwapsSection } from '@/components/sections/SwapsSection';
-import { SmogReplaySection } from '@/components/signature/SmogReplaySection';
-import { CalendarShieldSection } from '@/components/signature/CalendarShieldSection';
-import { ImpactSimulatorSection } from '@/components/sections/ImpactSimulatorSection';
-import { AssistantSection } from '@/components/sections/AssistantSection';
-import { MohallaMeshSection } from '@/components/signature/MohallaMeshSection';
-import { CommunitySection } from '@/components/sections/CommunitySection';
-import { PitchSection } from '@/components/sections/PitchSection';
 import { FooterSection } from '@/components/sections/FooterSection';
+
+function ModuleSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      aria-busy="true"
+      className="mx-auto my-8 max-w-7xl rounded-[1.5rem] border border-slate-200/80 bg-slate-50/90 p-6 text-slate-800 shadow-sm dark:border-slate-700/80 dark:bg-slate-900/80 dark:text-slate-100 sm:p-8"
+    >
+      <div className="glass-skeleton h-6 w-48 rounded-lg" />
+      <p className="mt-3 text-base text-slate-700 dark:text-slate-300">Loading {label}...</p>
+    </div>
+  );
+}
+
+const InhaledDoseSection = dynamic(
+  () => import('@/components/signature/InhaledDoseSection').then((m) => m.InhaledDoseSection),
+  { loading: () => <ModuleSkeleton label="Family Inhaled Dose Meter" /> },
+);
+
+const HomeTwin = dynamic(
+  () => import('@/components/home/HomeTwin').then((m) => m.HomeTwin),
+  { loading: () => <ModuleSkeleton label="Home Air Twin" /> },
+);
+
+const RoutineSection = dynamic(
+  () => import('@/components/sections/RoutineSection').then((m) => m.RoutineSection),
+  { loading: () => <ModuleSkeleton label="Clean-Air Routine & Smog Time Machine" /> },
+);
+
+const IndoorLabSection = dynamic(
+  () => import('@/components/sections/IndoorLabSection').then((m) => m.IndoorLabSection),
+  { loading: () => <ModuleSkeleton label="Indoor Air Lab" /> },
+);
+
+const SwapsSection = dynamic(
+  () => import('@/components/sections/SwapsSection').then((m) => m.SwapsSection),
+  { loading: () => <ModuleSkeleton label="Greener Swaps" /> },
+);
+
+const SmogReplaySection = dynamic(
+  () => import('@/components/signature/SmogReplaySection').then((m) => m.SmogReplaySection),
+  { loading: () => <ModuleSkeleton label="Smog Replay" /> },
+);
+
+const CalendarShieldSection = dynamic(
+  () => import('@/components/signature/CalendarShieldSection').then((m) => m.CalendarShieldSection),
+  { loading: () => <ModuleSkeleton label="Calendar Shield" /> },
+);
+
+const ImpactSimulatorSection = dynamic(
+  () => import('@/components/sections/ImpactSimulatorSection').then((m) => m.ImpactSimulatorSection),
+  { loading: () => <ModuleSkeleton label="Impact Simulator" /> },
+);
+
+const MohallaMeshSection = dynamic(
+  () => import('@/components/signature/MohallaMeshSection').then((m) => m.MohallaMeshSection),
+  { loading: () => <ModuleSkeleton label="Street-Level Air Map" /> },
+);
+
+const CommunitySection = dynamic(
+  () => import('@/components/sections/CommunitySection').then((m) => m.CommunitySection),
+  { loading: () => <ModuleSkeleton label="Community Mode" /> },
+);
+
+const PitchSection = dynamic(
+  () => import('@/components/sections/PitchSection').then((m) => m.PitchSection),
+);
+
+const OnboardingTourOverlay = dynamic(
+  () => import('@/components/ui/OnboardingTourOverlay').then((m) => m.OnboardingTourOverlay),
+  { ssr: false },
+);
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
@@ -42,13 +102,12 @@ export function HomeExperience() {
     }
 
     const ctx = gsap.context(() => {
-      // 1. Snappy pure-GPU Hero lift-out so the next section takes focus smoothly
       const heroStage = document.querySelector('.hero-parallax-stage');
       const heroContent = document.querySelector('.hero-parallax-content');
       if (heroStage && heroContent) {
         gsap.to(heroContent, {
-          y: -36,
-          opacity: 0.55,
+          y: -28,
+          opacity: 0.65,
           ease: 'none',
           force3D: true,
           scrollTrigger: {
@@ -60,13 +119,7 @@ export function HomeExperience() {
         });
       }
 
-      // 2. Revealing-Style Section Curtain: horizon hairline sweep + masked header text wipe
-      const sections = gsap.utils.toArray<HTMLElement>('.scroll-reveal');
-      sections.forEach((sec) => {
-        const headerText =
-          sec.querySelector<HTMLElement>(':scope > div > div:first-child > div:first-child') ??
-          sec.querySelector<HTMLElement>('h2');
-
+      document.querySelectorAll('.scroll-reveal').forEach((sec) => {
         ScrollTrigger.create({
           trigger: sec,
           start: 'top 93%',
@@ -74,65 +127,7 @@ export function HomeExperience() {
           onEnter: () => sec.classList.add('is-revealed'),
           onEnterBack: () => sec.classList.add('is-revealed'),
         });
-
-        if (headerText) {
-          gsap.fromTo(
-            headerText,
-            {
-              clipPath: 'inset(0% 0% 100% 0%)',
-              y: 18,
-              opacity: 0.1,
-            },
-            {
-              clipPath: 'inset(0% 0% 0% 0%)',
-              y: 0,
-              opacity: 1,
-              duration: 0.36,
-              ease: 'power3.out',
-              force3D: true,
-              clearProps: 'transform,clipPath,opacity',
-              scrollTrigger: {
-                trigger: sec,
-                start: 'top 93%',
-                once: true,
-              },
-            },
-          );
-        }
       });
-
-      // 3. Zero-lag GPU-compositor card reveals (avoids clip-path/scale over backdrop-filter)
-      const cards = gsap.utils
-        .toArray<HTMLElement>('.scroll-reveal .air-reveal-card')
-        .filter((el) => !el.closest('[role="dialog"]'));
-
-      if (cards.length > 0) {
-        gsap.set(cards, {
-          y: 20,
-          opacity: 0.08,
-          force3D: true,
-        });
-
-        const revealBatch = (batch: Element[]) => {
-          gsap.to(batch, {
-            y: 0,
-            opacity: 1,
-            duration: 0.34,
-            stagger: { each: 0.035, amount: 0.12 },
-            ease: 'power3.out',
-            force3D: true,
-            overwrite: true,
-            clearProps: 'transform,opacity',
-          });
-        };
-
-        ScrollTrigger.batch(cards, {
-          start: 'top 95%',
-          once: true,
-          onEnter: revealBatch,
-          onEnterBack: revealBatch,
-        });
-      }
 
       ScrollTrigger.refresh();
     }, containerRef);
@@ -151,59 +146,61 @@ export function HomeExperience() {
           <HeroSection />
         </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
-          <OnboardingSection />
-        </ErrorBoundary>
+        {/* Below-the-Fold Responsive Dashboard Container (Lazy-Loaded Heavy Modules) */}
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8">
+            <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
+              <OnboardingSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Inhaled Dose Meter Unavailable">
-          <InhaledDoseSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Home Air Twin Unavailable">
+              <HomeTwin />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Home Air Twin Unavailable">
-          <HomeTwin />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Clean-Air Routine Unavailable">
+              <RoutineSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Clean-Air Routine Unavailable">
-          <RoutineSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Inhaled Dose Meter Unavailable">
+              <InhaledDoseSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Indoor Air Lab Unavailable">
-          <IndoorLabSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Indoor Air Lab Unavailable">
+              <IndoorLabSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Greener Swaps Unavailable">
-          <SwapsSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Greener Swaps Unavailable">
+              <SwapsSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Smog Replay Unavailable">
-          <SmogReplaySection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Smog Replay Unavailable">
+              <SmogReplaySection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Calendar Auto-Shield Unavailable">
-          <CalendarShieldSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Calendar Auto-Shield Unavailable">
+              <CalendarShieldSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Impact Simulator Unavailable">
-          <ImpactSimulatorSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Impact Simulator Unavailable">
+              <ImpactSimulatorSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="AirNest AI Unavailable">
-          <AssistantSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Mohalla Mesh Unavailable">
+              <MohallaMeshSection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Mohalla Mesh Unavailable">
-          <MohallaMeshSection />
-        </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Community Mode Unavailable">
+              <CommunitySection />
+            </ErrorBoundary>
 
-        <ErrorBoundary fallbackTitle="Community Mode Unavailable">
-          <CommunitySection />
-        </ErrorBoundary>
-
-        <PitchSection />
+            <PitchSection />
+          </div>
+        </div>
       </main>
 
       <FooterSection />
       <FloatingAiDock />
+      <OnboardingTourOverlay />
     </div>
   );
 }

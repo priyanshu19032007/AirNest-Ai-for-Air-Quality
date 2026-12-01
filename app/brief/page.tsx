@@ -15,7 +15,7 @@ import {
 import { buildCleanAirRoutine } from '@/lib/airApi';
 import { buildExposureContextPayload } from '@/lib/exposureContext';
 import { formatAiSourceLabel, streamAssistantReply } from '@/lib/aiClient';
-import { calculateVulnerabilityScore, getAqiMeta, pm25ToCigarettes } from '@/lib/aqiMath';
+import { calculateVulnerabilityScore, getAqiMeta } from '@/lib/aqiMath';
 import { useAirStore } from '@/store/useAir';
 import { useFamilyStore } from '@/store/useFamily';
 import { useHomeStore } from '@/store/useHome';
@@ -73,15 +73,13 @@ export default function FamilyBriefPage() {
   const meta = getAqiMeta(snapshot.current.usAqi);
   const vuln = calculateVulnerabilityScore(profile);
   const routine = buildCleanAirRoutine(snapshot, profile, 0);
-  const cigs = pm25ToCigarettes(snapshot.current.pm25, 24);
   const vent = routine.find((r) => r.id === 'ventilation')?.bestWindow ?? '1:00 PM – 3:00 PM';
   const play = routine.find((r) => r.id === 'kids-play');
 
   const whatsappText = [
     `🌬️ *AirNest Family & School Safety Brief*`,
     `📍 *City:* ${snapshot.location.name}`,
-    `📊 *US AQI:* ${snapshot.current.usAqi} (${meta.category}) • PM2.5: ${snapshot.current.pm25} µg/m³`,
-    `🚬 *24h Context:* ≈ ~${cigs} cigarettes equiv. (Berkeley Earth approx.)`,
+    `📊 *US AQI:* ${Math.round(snapshot.current.usAqi)} (${meta.category}) • PM2.5: ~${Math.round(snapshot.current.pm25)} µg/m³`,
     `🌡️ *Inversion Risk:* ${snapshot.current.inversionRisk}`,
     ``,
     `🚦 *Today's Calls:*`,
@@ -144,7 +142,7 @@ export default function FamilyBriefPage() {
       `• Outdoor Play Status: ${meta.outdoorPlayStatus}`,
       `• Window Ventilation: ${meta.openWindowsStatus} (Best: ${vent})`,
       `• Inversion Trapping Risk: ${snapshot.current.inversionRisk}`,
-      `• Outdoor 24h Equiv: ~${cigs} cigarettes (Berkeley Earth approx.)`,
+      `• Outdoor PM2.5: ~${Math.round(snapshot.current.pm25)} µg/m³`,
       `• School Transit: Use enclosed cabin or fitted N95/KF94`,
       `• Bedroom Protocol: Seal door gaps, wet mop, zero coils/incense`,
     ];

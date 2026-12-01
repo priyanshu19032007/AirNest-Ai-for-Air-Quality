@@ -22,7 +22,7 @@ const PILLARS = [
     step: 'Impact',
     icon: TrendingUp,
     title: 'Clear Health & Cost Savings',
-    body: 'Every step estimates smoke avoided, cigarette-equivalents spared, CO₂ reduced, and clean-air budget saved—scaling from one bedroom to 500+ colony homes.',
+    body: 'Every step estimates smoke avoided, personal exposure reduced, CO₂ cut, and clean-air budget saved—scaling from one bedroom to 500+ colony homes.',
   },
   {
     step: 'Future Scope',

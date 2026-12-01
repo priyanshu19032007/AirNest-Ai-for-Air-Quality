@@ -2,17 +2,17 @@
 
 > **Live App:** **[https://air-nest-ai.vercel.app](https://air-nest-ai.vercel.app/)**
 
-**AirNest** is a Liquid Glass web companion helping families, commuters, and neighbourhoods survive winter smog and urban/rural air pollution with personalised routines, interactive street-level air maps, DIY indoor fixes, and measurable health impact (`PM2.5` avoided, `cigarettes-equivalent`, `CO₂` saved, Daily Breath Budget).
+**AirNest** is an action-first Liquid Glass web companion helping families, commuters, and neighbourhoods handle winter smog and urban/rural air pollution with a guided first-time tour, progressive disclosure UX, interactive street-level air maps, DIY indoor fixes, and measurable impact (`PM2.5` avoided, lung exposure saved, `CO₂` reduced, Daily Breath Budget).
 
 ---
 
 ## Live Capabilities
 
-- **Street-Level Interactive Mohalla Map:** Clickable, zoomable Leaflet street map showing city, town, and village air quality with neighbourhood sensor reports and automatic reverse geocoding.
-- **Google Gemini 3.5 Flash-Lite Assistant (`/assistant` & floating AI dock):** Multilingual (`English`, `हिंदी`, `Hinglish`) SSE-streaming advisor backed by live weather, boundary-layer inversion risk, household profile, and an instant zero-latency path for quick greetings & offline fallback.
-- **48h Smog Time Machine & Calendar Shield:** Pinpoints clean afternoon ventilation windows and exports low-exposure commute/walk schedules (`.ics`).
-- **Interactive Indoor Air Lab & Breath Budget:** Models DIY Corsi-Rosenthal filter boxes, door sealing, biomass/chulha mitigation, and household inhaled PM2.5 doses across family members.
-- **Print/Share Family Safety Brief (`/brief`):** One-click printable daily air safety sheet.
+- **Action-First Hero & Guided Tour:** Single-sentence outdoor action advice paired with an optional `View Full Breakdown` drawer and a zero-dependency first-time visitor tour (restartable via top-right `?`).
+- **Home Air Twin & Traffic-Light Statuses:** Room-by-room purifier/window/seal simulator with green/yellow/red room indicators and large `44px+` toggle switches across mobile & desktop.
+- **Street-Level Interactive Mohalla Map & Civic Action:** Clickable, zoomable Leaflet street map showing city, town, and village air quality plus an instant Civic Action Letter generator.
+- **Floating AI Modal (`gemini-3.5-flash-lite`) & Smart Swaps:** Bottom-right floating AI chat modal (`<=40%` desktop width) in `English`, `हिंदी`, and `Hinglish`, paired with profile-filtered top-2 Greener Swaps and customizable local pollution helplines.
+- **48h Smog Time Machine & Calendar Shield:** Dynamically lazy-loaded timeline & forecast charts plus private on-device `.ics` schedule checking and printable Family Safety Brief (`/brief`).
 
 ---
 

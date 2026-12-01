@@ -42,23 +42,23 @@
   --aqi-badge-text: #c6fff4;
 }
 
-/* Light Mode Overrides — preserves frosted visionOS clarity & WCAG AA contrast */
+/* Light Mode Overrides — crisp off-white cards with high-contrast dark slate text */
 [data-theme='light'] {
-  --bg-base: #eaf6f8;
-  --text-primary: #0b1a24;
-  --text-secondary: rgba(11, 26, 36, 0.82);
-  --text-muted: rgba(11, 26, 36, 0.64);
-  --glass-bg: rgba(255, 255, 255, 0.56);
-  --glass-bg-hover: rgba(255, 255, 255, 0.74);
-  --glass-bg-elevated: rgba(255, 255, 255, 0.84);
-  --glass-scrim: rgba(255, 255, 255, 0.35);
-  --glass-border-start: rgba(255, 255, 255, 0.95);
-  --glass-border-mid: rgba(255, 255, 255, 0.55);
-  --glass-border-end: rgba(15, 23, 42, 0.08);
-  --glass-inset: rgba(255, 255, 255, 0.85);
-  --glass-shadow: 0 20px 44px -14px rgba(15, 35, 52, 0.16);
-  --glass-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-  --pill-nav-bg: rgba(255, 255, 255, 0.78);
+  --bg-base: #f8fafc;
+  --text-primary: #1e293b;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --glass-bg: rgba(248, 250, 252, 0.92);
+  --glass-bg-hover: rgba(241, 245, 249, 0.98);
+  --glass-bg-elevated: rgba(248, 250, 252, 0.98);
+  --glass-scrim: rgba(248, 250, 252, 0.72);
+  --glass-border-start: rgba(203, 213, 225, 0.95);
+  --glass-border-mid: rgba(203, 213, 225, 0.65);
+  --glass-border-end: rgba(15, 23, 42, 0.14);
+  --glass-inset: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 20px 44px -14px rgba(15, 23, 42, 0.14);
+  --glass-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+  --pill-nav-bg: rgba(248, 250, 252, 0.94);
 }
 
 /* ==========================================================================

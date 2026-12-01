@@ -9,8 +9,10 @@ import {
   Bus,
   Car,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Flame,
   HeartPulse,
   Home,
@@ -46,14 +48,14 @@ const MEMBER_OPTIONS: Array<{ id: HouseholdMember; label: string; icon: React.El
 
 const HOME_OPTIONS: Array<{ id: HomeType; label: string }> = [
   { id: 'flat', label: 'Apartment / Flat' },
-  { id: 'independent', label: 'Independent / Courtyard' },
+  { id: 'independent', label: 'Independent House' },
   { id: 'high-rise', label: 'High-Rise (6th+)' },
 ];
 
 const AREA_OPTIONS: Array<{ id: AreaType; label: string }> = [
   { id: 'city', label: 'Metro / City' },
-  { id: 'town', label: 'Small Town / Qasba' },
-  { id: 'village', label: 'Village / Gaon' },
+  { id: 'town', label: 'Small Town' },
+  { id: 'village', label: 'Village' },
 ];
 
 const COMMUTE_OPTIONS: Array<{ id: CommuteMode; label: string; icon: React.ElementType }> = [
@@ -79,10 +81,10 @@ const DEVICE_OPTIONS: Array<{ id: ExistingDevice; label: string }> = [
 ];
 
 const BUDGET_OPTIONS: Array<{ id: BudgetLevel; label: string; sub: string }> = [
-  { id: 'zero', label: '₹0 Free', sub: 'Habit & timing fixes' },
-  { id: 'low', label: 'Low (<₹3k)', sub: 'N95 + seals + CR-Box' },
-  { id: 'medium', label: 'Medium', sub: 'Entry purifier' },
-  { id: 'premium', label: 'Premium', sub: 'Multi-room HEPA' },
+  { id: 'zero', label: '₹0 Free', sub: 'Habits only' },
+  { id: 'low', label: 'Low (<₹3k)', sub: 'N95 + seals' },
+  { id: 'medium', label: 'Medium', sub: 'Single purifier' },
+  { id: 'premium', label: 'Premium', sub: 'Multi-room' },
 ];
 
 export function OnboardingSection() {
@@ -100,83 +102,94 @@ export function OnboardingSection() {
   } = useProfileStore();
 
   const [step, setStep] = useState(0);
+  const [showFactors, setShowFactors] = useState(false);
   const vuln = calculateVulnerabilityScore(profile);
 
   const radius = 56;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (vuln.score / 100) * circumference;
 
-  const steps = ['Household', 'Home & Cooking', 'Commute', 'Devices & Budget'];
+  const steps = ['Household', 'Home & Fuel', 'Commute', 'Devices & Budget'];
 
   const handleNext = () => {
     if (step < steps.length - 1) setStep((s) => s + 1);
     else setOnboardingComplete(true);
   };
 
+  const cardSurface =
+    'border border-slate-200/90 bg-slate-50/95 text-slate-800 shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100';
+
+  const pillClass = (active: boolean) =>
+    clsx(
+      'min-h-[48px] rounded-2xl border px-4 py-2.5 text-base font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]',
+      active
+        ? 'border-slate-900 bg-slate-900 text-white dark:border-[var(--aqi-accent)] dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]'
+        : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-800',
+    );
+
   return (
-    <section id="family-risk" className="scroll-reveal px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+    <section id="family-risk" className="scroll-reveal py-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[var(--aqi-accent)]">
+            <p className="text-base font-semibold uppercase tracking-wide text-[var(--aqi-accent)]">
               {t('eyebrow')}
             </p>
             <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">
               {t('title')}
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)] sm:text-base">
+            <p className="mt-2 max-w-2xl text-base text-[var(--text-secondary)]">
               {t('subtitle')}
             </p>
           </div>
           {profile.onboardingComplete && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)]">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--aqi-badge-bg)] px-4 py-2 text-base font-semibold text-[var(--aqi-badge-text)]">
               <Check className="h-4 w-4" /> Plan personalized
             </span>
           )}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Swipeable Step Cards */}
-          <GlassCard variant="elevated" className="p-6 lg:col-span-7">
-            {/* Step Progress Dots */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+          {/* Interactive Family Setup Wizard */}
+          <GlassCard variant="elevated" className={`${cardSurface} p-6 sm:p-8 lg:col-span-7`}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
                 {steps.map((label, idx) => (
                   <button
                     key={label}
                     type="button"
                     onClick={() => setStep(idx)}
                     className={clsx(
-                      'min-h-[38px] rounded-full px-3 text-xs font-medium transition',
+                      'min-h-[44px] rounded-full px-4 text-base font-semibold transition',
                       step === idx
-                        ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)]'
-                        : 'bg-white/10 text-[var(--text-muted)] hover:text-[var(--text-primary)]',
+                        ? 'bg-slate-900 text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]'
+                        : 'border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
                     )}
                   >
                     {idx + 1}. {label}
                   </button>
                 ))}
               </div>
-              <span className="text-xs text-[var(--text-muted)]">
-                Step {step + 1} / {steps.length}
+              <span className="text-base font-medium text-slate-700 dark:text-slate-300">
+                {step + 1} / {steps.length}
               </span>
             </div>
 
             <AnimatePresence mode="wait">
               <motion.div
                 key={step}
-                initial={{ opacity: 0, x: 18 }}
+                initial={{ opacity: 0, x: 14 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -18 }}
-                transition={{ duration: 0.22 }}
-                className="min-h-[210px]"
+                exit={{ opacity: 0, x: -14 }}
+                transition={{ duration: 0.2 }}
+                className="min-h-[220px]"
               >
                 {step === 0 && (
                   <div>
-                    <h3 className="mb-3 text-base font-semibold text-[var(--text-primary)]">
-                      Who lives in your home? (Select all that apply)
+                    <h3 className="mb-4 text-lg font-semibold text-slate-900 dark:text-white">
+                      Who lives in your home?
                     </h3>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                       {MEMBER_OPTIONS.map((opt) => {
                         const Icon = opt.icon;
                         const active = profile.members.includes(opt.id);
@@ -186,14 +199,9 @@ export function OnboardingSection() {
                             type="button"
                             onClick={() => toggleMember(opt.id)}
                             aria-pressed={active}
-                            className={clsx(
-                              'flex min-h-[54px] items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm font-medium transition',
-                              active
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)] hover:bg-white/10',
-                            )}
+                            className={`${pillClass(active)} flex items-center gap-3 text-left`}
                           >
-                            <Icon className="h-4 w-4 shrink-0 text-[var(--aqi-accent)]" />
+                            <Icon className="h-5 w-5 shrink-0" />
                             <span>{opt.label}</span>
                           </button>
                         );
@@ -203,23 +211,19 @@ export function OnboardingSection() {
                 )}
 
                 {step === 1 && (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <div>
-                      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                        <Building2 className="h-4 w-4 text-[var(--aqi-accent)]" /> Locality Setting
+                      <h3 className="mb-2.5 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                        <Building2 className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />{' '}
+                        Locality
                       </h3>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         {AREA_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
                             type="button"
                             onClick={() => setAreaType(opt.id)}
-                            className={clsx(
-                              'min-h-[44px] rounded-2xl border px-3 py-2 text-xs font-medium transition',
-                              profile.areaType === opt.id
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)]',
-                            )}
+                            className={pillClass(profile.areaType === opt.id)}
                           >
                             {opt.label}
                           </button>
@@ -228,21 +232,17 @@ export function OnboardingSection() {
                     </div>
 
                     <div>
-                      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                        <Home className="h-4 w-4 text-[var(--aqi-accent)]" /> Home Type
+                      <h3 className="mb-2.5 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                        <Home className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />{' '}
+                        Home Type
                       </h3>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         {HOME_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
                             type="button"
                             onClick={() => setHomeType(opt.id)}
-                            className={clsx(
-                              'min-h-[44px] rounded-2xl border px-3 py-2 text-xs font-medium transition',
-                              profile.homeType === opt.id
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)]',
-                            )}
+                            className={pillClass(profile.homeType === opt.id)}
                           >
                             {opt.label}
                           </button>
@@ -251,21 +251,17 @@ export function OnboardingSection() {
                     </div>
 
                     <div>
-                      <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                        <Flame className="h-4 w-4 text-[var(--aqi-accent)]" /> Primary Cooking Fuel
+                      <h3 className="mb-2.5 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                        <Flame className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />{' '}
+                        Cooking Fuel
                       </h3>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         {FUEL_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
                             type="button"
                             onClick={() => setCookingFuel(opt.id)}
-                            className={clsx(
-                              'min-h-[44px] rounded-2xl border px-3 py-2 text-xs font-medium transition',
-                              profile.cookingFuel === opt.id
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)]',
-                            )}
+                            className={pillClass(profile.cookingFuel === opt.id)}
                           >
                             {opt.label}
                           </button>
@@ -277,10 +273,10 @@ export function OnboardingSection() {
 
                 {step === 2 && (
                   <div>
-                    <h3 className="mb-3 text-base font-semibold text-[var(--text-primary)]">
+                    <h3 className="mb-4 text-lg font-semibold text-slate-900 dark:text-white">
                       Daily Commute Mode
                     </h3>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                       {COMMUTE_OPTIONS.map((opt) => {
                         const Icon = opt.icon;
                         const active = profile.commuteMode === opt.id;
@@ -289,14 +285,9 @@ export function OnboardingSection() {
                             key={opt.id}
                             type="button"
                             onClick={() => setCommuteMode(opt.id)}
-                            className={clsx(
-                              'flex min-h-[54px] items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-sm font-medium transition',
-                              active
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)]',
-                            )}
+                            className={`${pillClass(active)} flex items-center gap-3 text-left`}
                           >
-                            <Icon className="h-4 w-4 text-[var(--aqi-accent)]" />
+                            <Icon className="h-5 w-5 shrink-0" />
                             <span>{opt.label}</span>
                           </button>
                         );
@@ -306,24 +297,19 @@ export function OnboardingSection() {
                 )}
 
                 {step === 3 && (
-                  <div className="space-y-5">
+                  <div className="space-y-6">
                     <div>
-                      <h3 className="mb-2.5 flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
-                        <Home className="h-4 w-4 text-[var(--aqi-accent)]" /> Existing Clean-Air
-                        Devices
+                      <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                        <Home className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />{' '}
+                        Existing Devices
                       </h3>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {DEVICE_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
                             type="button"
                             onClick={() => toggleDevice(opt.id)}
-                            className={clsx(
-                              'min-h-[46px] rounded-2xl border px-3 py-2 text-xs font-medium transition',
-                              profile.devices.includes(opt.id)
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)]',
-                            )}
+                            className={pillClass(profile.devices.includes(opt.id))}
                           >
                             {opt.label}
                           </button>
@@ -332,24 +318,20 @@ export function OnboardingSection() {
                     </div>
 
                     <div>
-                      <h3 className="mb-2.5 flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
-                        <Wallet className="h-4 w-4 text-[var(--aqi-accent)]" /> Comfort Budget
+                      <h3 className="mb-3 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-white">
+                        <Wallet className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />{' '}
+                        Budget
                       </h3>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {BUDGET_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
                             type="button"
                             onClick={() => setBudget(opt.id)}
-                            className={clsx(
-                              'min-h-[54px] rounded-2xl border px-3 py-2 text-left transition',
-                              profile.budget === opt.id
-                                ? 'border-[var(--aqi-accent)] bg-[var(--aqi-badge-bg)] text-[var(--text-primary)]'
-                                : 'border-white/15 bg-white/5 text-[var(--text-secondary)]',
-                            )}
+                            className={`${pillClass(profile.budget === opt.id)} text-left`}
                           >
-                            <div className="text-xs font-semibold">{opt.label}</div>
-                            <div className="text-[10px] text-[var(--text-muted)]">{opt.sub}</div>
+                            <div>{opt.label}</div>
+                            <div className="text-sm font-normal opacity-80">{opt.sub}</div>
                           </button>
                         ))}
                       </div>
@@ -359,12 +341,12 @@ export function OnboardingSection() {
               </motion.div>
             </AnimatePresence>
 
-            <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
+            <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-5 dark:border-slate-700">
               <button
                 type="button"
                 disabled={step === 0}
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white/10 px-4 text-sm font-medium text-[var(--text-secondary)] disabled:opacity-40"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-slate-300 bg-white px-5 text-base font-semibold text-slate-800 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <ChevronLeft className="h-4 w-4" /> Back
               </button>
@@ -372,7 +354,7 @@ export function OnboardingSection() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-5 text-sm font-semibold text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)] hover:brightness-110"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-slate-900 px-6 text-base font-semibold text-white hover:bg-slate-800 dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
               >
                 <span>{step === steps.length - 1 ? 'Save & Update Plan' : 'Next Step'}</span>
                 <ChevronRight className="h-4 w-4" />
@@ -380,25 +362,25 @@ export function OnboardingSection() {
             </div>
           </GlassCard>
 
-          {/* Animated Vulnerability Glass Ring */}
-          <GlassCard refraction tilt className="flex flex-col justify-between p-6 lg:col-span-5">
+          {/* Animated Sensitivity Ring Card */}
+          <GlassCard className={`${cardSurface} flex flex-col justify-between p-6 sm:p-8 lg:col-span-5`}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--aqi-accent)]">
+                <p className="text-base font-semibold uppercase tracking-wide text-teal-800 dark:text-[var(--aqi-accent)]">
                   {t('scoreLabel')}
                 </p>
-                <h3 className="mt-1 text-xl font-semibold text-[var(--text-primary)]">
+                <h3 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
                   {vuln.level} Sensitivity
                 </h3>
               </div>
               <ExplainWhyPopover
-                title="Vulnerability Score"
-                explanation="Combines sensitive household members (children, asthma, elderly, pregnancy), open-air traffic commute, cooking fuel, and indoor filtration gaps."
-                metric={`Score: ${vuln.score}/100 (${vuln.level})`}
+                title="Sensitivity Score"
+                explanation="Combines sensitive household members, commute exposure, cooking smoke, and indoor filtering."
+                metric={`Score: ${Math.round(vuln.score)} / 100 (${vuln.level})`}
               />
             </div>
 
-            <div className="my-5 flex items-center gap-6">
+            <div className="my-6 flex items-center gap-6">
               <div className="relative h-32 w-32 shrink-0">
                 <svg viewBox="0 0 136 136" className="h-full w-full -rotate-90" aria-hidden="true">
                   <circle
@@ -406,7 +388,7 @@ export function OnboardingSection() {
                     cy="68"
                     r={radius}
                     fill="none"
-                    stroke="rgba(255,255,255,0.12)"
+                    stroke="rgba(148,163,184,0.28)"
                     strokeWidth="12"
                   />
                   <motion.circle
@@ -423,33 +405,53 @@ export function OnboardingSection() {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-bold text-[var(--text-primary)]">{vuln.score}</span>
-                  <span className="text-[11px] text-[var(--text-muted)]">/ 100</span>
+                  <span className="text-3xl font-bold text-slate-900 dark:text-white">
+                    {Math.round(vuln.score)}
+                  </span>
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    / 100
+                  </span>
                 </div>
               </div>
 
-              <div className="flex-1 space-y-2">
-                {vuln.factors.slice(0, 4).map((f) => (
-                  <div
-                    key={f.label}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-xs"
-                  >
-                    <span className="truncate text-[var(--text-secondary)]">{f.label}</span>
-                    <span className="shrink-0 font-semibold text-[var(--aqi-accent)]">
-                      +{f.points}
-                    </span>
-                  </div>
-                ))}
+              <div className="flex-1 text-base text-slate-800 dark:text-slate-200">
+                Recommendations across this page now prioritize{' '}
+                <strong className="text-slate-900 dark:text-white">{profile.budget}</strong>-budget
+                steps for your home.
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-3 text-xs text-[var(--text-secondary)]">
-              <Shield className="h-4 w-4 shrink-0 text-[var(--aqi-accent)]" />
-              <span>
-                Routine windows, Indoor Lab tips, and AirNest AI now prioritize{' '}
-                <strong className="text-[var(--text-primary)]">{profile.budget}</strong>-budget
-                protection for your home.
-              </span>
+            <div>
+              <button
+                type="button"
+                aria-expanded={showFactors}
+                onClick={() => setShowFactors((v) => !v)}
+                className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <span>{showFactors ? 'Hide Risk Factors' : 'View Risk Factors'}</span>
+                {showFactors ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+              </button>
+
+              {showFactors && (
+                <div className="mt-4 space-y-2">
+                  {vuln.factors.map((f) => (
+                    <div
+                      key={f.label}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base dark:border-slate-700 dark:bg-slate-800"
+                    >
+                      <span className="text-slate-800 dark:text-slate-200">{f.label}</span>
+                      <span className="font-semibold text-teal-800 dark:text-[var(--aqi-accent)]">
+                        +{f.points}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200">
+                <Shield className="h-5 w-5 shrink-0 text-teal-700 dark:text-[var(--aqi-accent)]" />
+                <span>Saved privately on your device.</span>
+              </div>
             </div>
           </GlassCard>
         </div>

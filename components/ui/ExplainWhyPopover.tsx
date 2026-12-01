@@ -104,9 +104,9 @@ export function ExplainWhyPopover({ title, explanation, metric }: ExplainWhyPopo
         }}
         aria-expanded={open}
         aria-label={`Why: ${title}`}
-        className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/20 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-300 bg-slate-50/95 px-3.5 py-2 text-base font-semibold text-slate-800 shadow-sm transition hover:bg-slate-200/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-100 dark:hover:bg-slate-700"
       >
-        <HelpCircle className="h-3.5 w-3.5 text-[var(--aqi-accent)]" />
+        <HelpCircle className="h-4 w-4 shrink-0 text-[var(--aqi-accent)]" />
         <span>Why?</span>
       </button>
 
@@ -137,24 +137,26 @@ export function ExplainWhyPopover({ title, explanation, metric }: ExplainWhyPopo
                   ...(coords.top !== undefined ? { top: coords.top } : {}),
                   ...(coords.bottom !== undefined ? { bottom: coords.bottom } : {}),
                 }}
-                className="liquid-glass-elevated z-[9999] rounded-2xl p-4 text-left shadow-2xl"
+                className="z-[9999] rounded-2xl border border-slate-200 bg-slate-50 p-6 text-left text-slate-800 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
-                <div className="mb-1.5 flex items-start justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--aqi-accent)]">
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-slate-700 dark:text-[var(--aqi-accent)]">
                     {title}
                   </p>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Close explanation"
-                    className="rounded-full p-1 text-[var(--text-muted)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-700 hover:bg-slate-200/80 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
-                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{explanation}</p>
+                <p className="text-base leading-relaxed text-slate-800 dark:text-slate-100">
+                  {explanation}
+                </p>
                 {metric && (
-                  <p className="mt-2 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)]">
+                  <p className="mt-3 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-base font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                     {metric}
                   </p>
                 )}

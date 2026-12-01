@@ -454,9 +454,6 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
                                   {turn.structured.actionCard.impact.pm25}
                                 </span>
                                 <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[var(--text-secondary)]">
-                                  {turn.structured.actionCard.impact.cigEq}
-                                </span>
-                                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[var(--text-secondary)]">
                                   {turn.structured.actionCard.impact.co2}
                                 </span>
                                 {turn.structured.actionCard.dose && (
