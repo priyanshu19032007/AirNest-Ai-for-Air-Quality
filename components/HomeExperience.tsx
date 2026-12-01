@@ -146,9 +146,8 @@ export function HomeExperience() {
           <HeroSection />
         </ErrorBoundary>
 
-        {/* Below-the-Fold Responsive Dashboard Container (Lazy-Loaded Heavy Modules) */}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8">
+        {/* Below-the-Fold Lazy-Loaded Responsive Sections (Each handles its own max-w-7xl padding cleanly) */}
+        <div className="grid grid-cols-1 gap-4 pb-12 sm:gap-6">
             <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
               <OnboardingSection />
             </ErrorBoundary>
@@ -194,7 +193,6 @@ export function HomeExperience() {
             </ErrorBoundary>
 
             <PitchSection />
-          </div>
         </div>
       </main>
 

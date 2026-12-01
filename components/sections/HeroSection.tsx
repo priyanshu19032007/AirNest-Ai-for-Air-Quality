@@ -219,7 +219,7 @@ export function HeroSection() {
   return (
     <section
       id="hero"
-      className="hero-parallax-stage relative flex min-h-[82vh] flex-col justify-center pb-16 pt-24"
+      className="hero-parallax-stage relative flex flex-col justify-center pb-10 pt-20 sm:pb-12 sm:pt-24 lg:min-h-[min(840px,100dvh)]"
     >
       <SmogFieldDynamic
         pm25={snapshot.current.pm25}
@@ -230,17 +230,17 @@ export function HeroSection() {
         hourOffset={hourOffset}
       />
 
-      <div className="hero-parallax-content mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="hero-parallax-content mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
         {isOffline && (
-          <div className="mb-6 flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 text-base font-medium text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950/80 dark:text-amber-100">
+          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-base font-medium text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950/80 dark:text-amber-100">
             <WifiOff className="h-5 w-5 shrink-0" />
             <span>{t('offlineBanner')}</span>
           </div>
         )}
 
         {/* Top Location & Sky Strip */}
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <span className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-4 py-2 text-base font-medium text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100">
+        <div className="mb-4 flex flex-wrap items-center gap-2 sm:mb-5 sm:gap-3">
+          <span className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-3.5 py-1.5 text-sm font-medium text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 sm:min-h-[44px] sm:px-4 sm:text-base">
             <SkyIcon className="h-4 w-4 text-[var(--aqi-accent)]" />
             <span className="capitalize">{sky.phase} Sky</span>
             <span>• {sky.localTimeLabel}</span>
@@ -249,7 +249,7 @@ export function HeroSection() {
           <button
             type="button"
             onClick={() => setLocationModalOpen(true)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-4 py-2 text-base font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-3.5 py-1.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-800 sm:min-h-[44px] sm:px-4 sm:text-base"
           >
             <MapPin className="h-4 w-4 text-[var(--aqi-accent)]" />
             <span>
@@ -265,7 +265,7 @@ export function HeroSection() {
             type="button"
             onClick={() => void detectLiveLocation(true)}
             disabled={detectingLocation}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-4 py-2 text-base font-semibold text-sky-800 shadow-sm transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/90 dark:text-[var(--aqi-accent)] dark:hover:bg-slate-800"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-3.5 py-1.5 text-sm font-semibold text-sky-800 shadow-sm transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/90 dark:text-[var(--aqi-accent)] dark:hover:bg-slate-800 sm:min-h-[44px] sm:px-4 sm:text-base"
           >
             {detectingLocation ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -277,7 +277,7 @@ export function HeroSection() {
         </div>
 
         {/* Main Responsive Hero Grid: 1 col on mobile (<md), 2 cols on desktop (>=lg) */}
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
           {/* Primary Action Hero Card */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -288,7 +288,7 @@ export function HeroSection() {
             <GlassCard
               variant="hero"
               refraction
-              className="h-full border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-xl sm:p-8 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100"
+              className="h-full border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl sm:p-6 lg:p-7 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100"
             >
               {loading && !snapshot.hourly.length ? (
                 <div className="space-y-4">
@@ -296,7 +296,7 @@ export function HeroSection() {
                   <div className="glass-skeleton h-6 w-3/4 rounded-xl" />
                 </div>
               ) : (
-                <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex h-full flex-col justify-between gap-5">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="inline-flex items-center gap-2 rounded-full bg-[var(--aqi-badge-bg)] px-4 py-1.5 text-base font-semibold text-[var(--aqi-badge-text)]">
@@ -321,14 +321,14 @@ export function HeroSection() {
                       </button>
                     </div>
 
-                    <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+                    <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl dark:text-white">
                       {t('title')}
                     </h1>
 
-                    <div className="mt-4 flex flex-wrap items-baseline gap-5">
+                    <div className="mt-3 flex flex-wrap items-baseline gap-4">
                       <span
                         aria-live="polite"
-                        className="text-6xl font-bold tracking-tight text-slate-900 sm:text-7xl dark:text-white"
+                        className="text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl lg:text-7xl dark:text-white"
                       >
                         {displayAqi}
                       </span>
@@ -343,7 +343,7 @@ export function HeroSection() {
                     </div>
 
                     {/* ONE clear action-oriented sentence */}
-                    <p className="mt-6 rounded-2xl border border-slate-200 bg-white/90 p-5 text-lg font-semibold leading-relaxed text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-800/90 dark:text-white">
+                    <p className="mt-4 rounded-2xl border border-slate-200 bg-white/90 p-4 text-base font-semibold leading-relaxed text-slate-900 shadow-sm sm:p-5 sm:text-lg dark:border-slate-700 dark:bg-slate-800/90 dark:text-white">
                       {primaryInsight}
                     </p>
                   </div>
@@ -353,6 +353,7 @@ export function HeroSection() {
                     <MagneticButton
                       type="button"
                       size="lg"
+                      className="w-full sm:w-auto"
                       onClick={() => {
                         document
                           .getElementById('family-risk')
@@ -367,7 +368,7 @@ export function HeroSection() {
                       type="button"
                       onClick={() => setShowDetails((prev) => !prev)}
                       aria-expanded={showDetails}
-                      className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-base font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-base font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 sm:w-auto"
                     >
                       <span>{showDetails ? 'Hide Details' : 'View Full Breakdown'}</span>
                       {showDetails ? (
@@ -386,7 +387,7 @@ export function HeroSection() {
           <div className="lg:col-span-5">
             <GlassCard
               variant="elevated"
-              className="flex h-full flex-col justify-between border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-xl sm:p-8 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100"
+              className="flex h-full flex-col justify-between border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl sm:p-6 lg:p-7 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100"
             >
               <div className="space-y-5">
                 <div className="flex items-start justify-between gap-3">

@@ -4,7 +4,7 @@
    ========================================================================== */
 
 html {
-  font-size: calc(16px * var(--a11y-scale, 1));
+  font-size: calc(clamp(16px, 0.25vw + 14px, 17.5px) * var(--a11y-scale, 1));
   scroll-behavior: auto;
 }
 

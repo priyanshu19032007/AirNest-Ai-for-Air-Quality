@@ -86,33 +86,33 @@ export function Navbar() {
         >
           <span aria-hidden="true" className="liquid-refraction-rim" />
 
-          <div className="relative z-10 flex items-center gap-2.5">
+          <div className="relative z-10 flex shrink-0 items-center gap-2">
             <Link
               href="/"
-              className="flex min-h-[40px] items-center gap-2 rounded-full px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              className="flex min-h-[40px] items-center gap-2 rounded-full px-1.5 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--aqi-badge-bg)] text-[var(--aqi-accent)] shadow-inner">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--aqi-badge-bg)] text-[var(--aqi-accent)] shadow-inner">
                 <Wind className="h-4 w-4" />
               </span>
-              <span className="font-serif text-xl tracking-tight text-[var(--text-primary)]">
+              <span className="font-serif text-lg tracking-tight text-[var(--text-primary)] sm:text-xl">
                 {t('brand')}
               </span>
             </Link>
 
-            <span className="hidden items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--aqi-badge-text)] sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--aqi-badge-text)] xl:inline-flex">
               <span className="h-2 w-2 rounded-full bg-[var(--aqi-accent)]" />
-              AQI {snapshot.current.usAqi}
+              AQI {Math.round(snapshot.current.usAqi)}
             </span>
           </div>
 
-          <nav aria-label="Primary Navigation" className="relative z-10 hidden items-center gap-1 lg:flex">
+          <nav aria-label="Primary Navigation" className="relative z-10 hidden items-center gap-0.5 lg:flex">
             {navLinks.map((item) =>
               item.href === '#assistant-section' ? (
                 <button
                   key={item.href}
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('airnest:open-ai'))}
-                  className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                  className="min-h-[40px] whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] xl:px-3"
                 >
                   {item.label}
                 </button>
@@ -120,7 +120,7 @@ export function Navbar() {
                 <a
                   key={item.href}
                   href={item.href}
-                  className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                  className="min-h-[40px] whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] xl:px-3"
                 >
                   {item.label}
                 </a>
@@ -128,19 +128,19 @@ export function Navbar() {
             )}
             <Link
               href="/brief"
-              className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10"
+              className="min-h-[40px] whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10 xl:px-3"
             >
               {t('brief')}
             </Link>
           </nav>
 
-          <div className="relative z-10 flex items-center gap-1.5">
+          <div className="relative z-10 flex shrink-0 items-center gap-1 sm:gap-1.5">
             {/* Always-Visible Current City + Real Specs Pill */}
             <button
               type="button"
               onClick={() => setLocationModalOpen(true)}
               aria-label="Current city and live air specs"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)] ring-1 ring-white/15 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)] ring-1 ring-white/15 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:min-h-[40px] sm:px-3"
               title={`${snapshot.location.name} • US AQI ${Math.round(snapshot.current.usAqi)} • PM2.5 ~${Math.round(snapshot.current.pm25)} µg/m³ • ~${Math.round(snapshot.current.temperature)}°C`}
             >
               {isLocating ? (
@@ -148,19 +148,19 @@ export function Navbar() {
               ) : (
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--aqi-accent)]" />
               )}
-              <span className="max-w-[96px] truncate sm:max-w-[140px]">
+              <span className="max-w-[78px] truncate sm:max-w-[120px] xl:max-w-[140px]">
                 {isLocating ? 'Locating...' : snapshot.location.name}
               </span>
-              <span className="hidden opacity-90 sm:inline">
+              <span className="hidden opacity-90 xl:inline">
                 • ~{Math.round(snapshot.current.pm25)} µg/m³ • ~{Math.round(snapshot.current.temperature)}°C
               </span>
             </button>
 
-            {/* Locale Switcher: EN / हिं / Hinglish */}
+            {/* Locale Switcher: inline on sm+, accessible in Preferences menu on phones */}
             <div
               role="group"
               aria-label="Language Switcher"
-              className="flex items-center rounded-full bg-white/10 p-0.5"
+              className="hidden items-center rounded-full bg-white/10 p-0.5 sm:flex"
             >
               {(['en', 'hi', 'hinglish'] as Locale[]).map((loc) => (
                 <button
@@ -169,7 +169,7 @@ export function Navbar() {
                   onClick={() => setLocale(loc)}
                   aria-pressed={locale === loc}
                   className={clsx(
-                    'min-h-[36px] rounded-full px-2.5 text-[11px] font-semibold transition',
+                    'min-h-[36px] rounded-full px-2 text-[11px] font-semibold transition xl:px-2.5',
                     locale === loc
                       ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
@@ -185,7 +185,7 @@ export function Navbar() {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:h-10 sm:w-10"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -196,7 +196,7 @@ export function Navbar() {
               onClick={triggerOnboardingTourRestart}
               aria-label="Restart dashboard guide"
               title="Dashboard Tour (?)"
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:h-10 sm:w-10"
             >
               <HelpCircle className="h-4 w-4" />
             </button>
@@ -208,7 +208,7 @@ export function Navbar() {
                 onClick={() => setA11yOpen((v) => !v)}
                 aria-expanded={a11yOpen}
                 aria-label="Accessibility preferences"
-                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:h-10 sm:w-10"
               >
                 <Settings2 className="h-4 w-4" />
               </button>
@@ -217,7 +217,7 @@ export function Navbar() {
                 <div className="liquid-glass-elevated absolute right-0 top-12 z-50 w-64 rounded-2xl p-4 shadow-2xl">
                   <div className="mb-3 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--aqi-accent)]">
-                      <Globe className="h-3.5 w-3.5" /> Accessibility
+                      <Globe className="h-3.5 w-3.5" /> Preferences
                     </span>
                     <button
                       type="button"
@@ -226,6 +226,30 @@ export function Navbar() {
                     >
                       Done
                     </button>
+                  </div>
+
+                  <div className="mb-3 sm:hidden">
+                    <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                      Language
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(['en', 'hi', 'hinglish'] as Locale[]).map((loc) => (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => setLocale(loc)}
+                          aria-pressed={locale === loc}
+                          className={clsx(
+                            'min-h-[36px] rounded-xl text-xs font-medium transition',
+                            locale === loc
+                              ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)]'
+                              : 'bg-white/10 text-[var(--text-secondary)]',
+                          )}
+                        >
+                          {LOCALE_LABELS[loc].label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">Text Size</p>
