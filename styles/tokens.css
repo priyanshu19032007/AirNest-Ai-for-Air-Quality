@@ -1,0 +1,187 @@
+/* ==========================================================================
+   AirNest Design Tokens — Dynamic AQI-Reactive Theming & Light/Dark Modes
+   ========================================================================== */
+
+:root {
+  --font-inter-tight: 'Inter Tight', system-ui, -apple-system, sans-serif;
+  --font-instrument-serif: 'Instrument Serif', Georgia, serif;
+
+  /* Scroll-driven smog clearing progress (0 = hero smog, 1 = cleared air) */
+  --scroll-clean: 0;
+
+  /* Adjustable accessibility scale */
+  --a11y-scale: 1;
+
+  /* Default Dark/Glass-on-Sky Tokens (high contrast over both bright sun sky and night) */
+  --bg-base: #12294d;
+  --text-primary: #ffffff;
+  --text-secondary: rgba(244, 249, 255, 0.96);
+  --text-muted: rgba(224, 239, 255, 0.9);
+  --glass-bg: rgba(9, 21, 44, 0.72);
+  --glass-bg-hover: rgba(13, 29, 58, 0.84);
+  --glass-bg-elevated: rgba(8, 19, 39, 0.86);
+  --glass-scrim: rgba(8, 18, 38, 0.45);
+  --glass-border-start: rgba(255, 255, 255, 0.56);
+  --glass-border-mid: rgba(255, 255, 255, 0.24);
+  --glass-border-end: rgba(255, 255, 255, 0.1);
+  --glass-inset: rgba(255, 255, 255, 0.36);
+  --glass-shadow: 0 22px 48px -14px rgba(6, 16, 36, 0.48);
+  --glass-text-shadow: 0 2px 12px rgba(4, 12, 28, 0.78);
+  --pill-nav-bg: rgba(10, 24, 50, 0.78);
+
+  /* Default AQI Good (0-50) */
+  --aqi-accent: #5ef7da;
+  --aqi-accent-secondary: #7cc4ff;
+  --aqi-glow: rgba(46, 230, 197, 0.36);
+  --aqi-mesh-1: #072c38;
+  --aqi-mesh-2: #0a4b52;
+  --aqi-mesh-3: #0d2b45;
+  --aqi-fog-opacity: 0.22;
+  --aqi-tint: rgba(46, 230, 197, 0.1);
+  --aqi-badge-bg: rgba(12, 58, 62, 0.78);
+  --aqi-badge-text: #c6fff4;
+}
+
+/* Light Mode Overrides — preserves frosted visionOS clarity & WCAG AA contrast */
+[data-theme='light'] {
+  --bg-base: #eaf6f8;
+  --text-primary: #0b1a24;
+  --text-secondary: rgba(11, 26, 36, 0.82);
+  --text-muted: rgba(11, 26, 36, 0.64);
+  --glass-bg: rgba(255, 255, 255, 0.56);
+  --glass-bg-hover: rgba(255, 255, 255, 0.74);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.84);
+  --glass-scrim: rgba(255, 255, 255, 0.35);
+  --glass-border-start: rgba(255, 255, 255, 0.95);
+  --glass-border-mid: rgba(255, 255, 255, 0.55);
+  --glass-border-end: rgba(15, 23, 42, 0.08);
+  --glass-inset: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 20px 44px -14px rgba(15, 35, 52, 0.16);
+  --glass-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  --pill-nav-bg: rgba(255, 255, 255, 0.78);
+}
+
+/* ==========================================================================
+   Dynamic AQI Tiers (Dark Mode — luminous high-contrast accents)
+   ========================================================================== */
+[data-aqi-tier='good'] {
+  --aqi-accent: #5ef7da;
+  --aqi-accent-secondary: #7cc4ff;
+  --aqi-glow: rgba(46, 230, 197, 0.35);
+  --aqi-mesh-1: #062b36;
+  --aqi-mesh-2: #0a4e52;
+  --aqi-mesh-3: #0b2d4a;
+  --aqi-fog-opacity: 0.18;
+  --aqi-tint: rgba(46, 230, 197, 0.09);
+  --aqi-badge-bg: rgba(12, 58, 62, 0.78);
+  --aqi-badge-text: #c6fff4;
+}
+
+[data-aqi-tier='moderate'] {
+  --aqi-accent: #ffe074;
+  --aqi-accent-secondary: #ffba6b;
+  --aqi-glow: rgba(242, 201, 76, 0.34);
+  --aqi-mesh-1: #2a2410;
+  --aqi-mesh-2: #463718;
+  --aqi-mesh-3: #1e2a32;
+  --aqi-fog-opacity: 0.34;
+  --aqi-tint: rgba(242, 201, 76, 0.09);
+  --aqi-badge-bg: rgba(68, 52, 16, 0.8);
+  --aqi-badge-text: #fff2be;
+}
+
+[data-aqi-tier='unhealthy'] {
+  --aqi-accent: #ffb57a;
+  --aqi-accent-secondary: #ff8e72;
+  --aqi-glow: rgba(255, 138, 61, 0.38);
+  --aqi-mesh-1: #30170c;
+  --aqi-mesh-2: #572814;
+  --aqi-mesh-3: #2a1829;
+  --aqi-fog-opacity: 0.52;
+  --aqi-tint: rgba(255, 138, 61, 0.1);
+  --aqi-badge-bg: rgba(74, 34, 16, 0.82);
+  --aqi-badge-text: #ffe0c7;
+}
+
+[data-aqi-tier='hazardous'] {
+  --aqi-accent: #ff9cb0;
+  --aqi-accent-secondary: #d7a6ff;
+  --aqi-glow: rgba(255, 77, 109, 0.44);
+  --aqi-mesh-1: #240919;
+  --aqi-mesh-2: #451029;
+  --aqi-mesh-3: #1c102e;
+  --aqi-fog-opacity: 0.72;
+  --aqi-tint: rgba(255, 77, 109, 0.11);
+  --aqi-badge-bg: rgba(72, 16, 38, 0.84);
+  --aqi-badge-text: #ffd6df;
+}
+
+/* ==========================================================================
+   Dynamic AQI Tiers (Light Mode)
+   ========================================================================== */
+[data-theme='light'][data-aqi-tier='good'] {
+  --bg-base: #e7f8f6;
+  --aqi-accent: #0b8f7a;
+  --aqi-accent-secondary: #0369a1;
+  --aqi-glow: rgba(11, 143, 122, 0.25);
+  --aqi-mesh-1: #cff5ee;
+  --aqi-mesh-2: #d8efff;
+  --aqi-mesh-3: #eafbf8;
+  --aqi-fog-opacity: 0.14;
+  --aqi-tint: rgba(11, 143, 122, 0.08);
+  --aqi-badge-bg: rgba(11, 143, 122, 0.14);
+  --aqi-badge-text: #064e43;
+}
+
+[data-theme='light'][data-aqi-tier='moderate'] {
+  --bg-base: #fbf4e2;
+  --aqi-accent: #b77900;
+  --aqi-accent-secondary: #c25e00;
+  --aqi-glow: rgba(183, 121, 0, 0.22);
+  --aqi-mesh-1: #f7e6bd;
+  --aqi-mesh-2: #f9eed2;
+  --aqi-mesh-3: #e8eef0;
+  --aqi-fog-opacity: 0.26;
+  --aqi-tint: rgba(183, 121, 0, 0.07);
+  --aqi-badge-bg: rgba(183, 121, 0, 0.14);
+  --aqi-badge-text: #633d00;
+}
+
+[data-theme='light'][data-aqi-tier='unhealthy'] {
+  --bg-base: #faece3;
+  --aqi-accent: #c9460e;
+  --aqi-accent-secondary: #b91c1c;
+  --aqi-glow: rgba(201, 70, 14, 0.26);
+  --aqi-mesh-1: #f5cdb6;
+  --aqi-mesh-2: #f9dfce;
+  --aqi-mesh-3: #ebe0e8;
+  --aqi-fog-opacity: 0.42;
+  --aqi-tint: rgba(201, 70, 14, 0.09);
+  --aqi-badge-bg: rgba(201, 70, 14, 0.15);
+  --aqi-badge-text: #732004;
+}
+
+[data-theme='light'][data-aqi-tier='hazardous'] {
+  --bg-base: #f5e6ec;
+  --aqi-accent: #a6143a;
+  --aqi-accent-secondary: #6d28d9;
+  --aqi-glow: rgba(166, 20, 58, 0.28);
+  --aqi-mesh-1: #e5bdcb;
+  --aqi-mesh-2: #dfd2ee;
+  --aqi-mesh-3: #eedbe2;
+  --aqi-fog-opacity: 0.56;
+  --aqi-tint: rgba(166, 20, 58, 0.09);
+  --aqi-badge-bg: rgba(166, 20, 58, 0.16);
+  --aqi-badge-text: #5f0921;
+}
+
+/* Text size accessibility settings */
+[data-text-size='normal'] {
+  --a11y-scale: 1;
+}
+[data-text-size='large'] {
+  --a11y-scale: 1.1;
+}
+[data-text-size='xl'] {
+  --a11y-scale: 1.2;
+}

@@ -1,0 +1,76 @@
+{
+  "nav": {
+    "brand": "AirNest",
+    "air": "Live Air",
+    "family": "Family Risk",
+    "routine": "Routine",
+    "lab": "Indoor Lab",
+    "swaps": "Swaps",
+    "simulator": "Impact",
+    "assistant": "AI Poochhein",
+    "community": "Colony",
+    "demoToggle": "Demo: Delhi 380",
+    "liveToggle": "Live Data",
+    "brief": "Safety Brief"
+  },
+  "hero": {
+    "eyebrow": "Smart Urban Clean-Air Saathi",
+    "title": "Aapke Aaspaas Ki Hawa",
+    "subtitle": "Live AQI aur weather ko simple, saste aur practical daily steps mein badlein.",
+    "cta": "Mera Clean-Air Plan Banao",
+    "changeLocation": "City badlein",
+    "detecting": "Aaspaas ki hawa check ho rahi hai...",
+    "offlineBanner": "Offline mode: aapka last saved AQI data dikh raha hai.",
+    "cigSentence": "Aaj poora din bahar rehna ≈ lagbhag ~{count} cigarettes peene jaisa (Berkeley Earth approx.).",
+    "breathBudgetTitle": "Daily Breath Budget",
+    "inversionAlert": "Inversion Trap Alert",
+    "scrollHint": "Neeche scroll karein — hawa saaf aur plan ready hoga"
+  },
+  "onboarding": {
+    "eyebrow": "30-Second Setup • No Login",
+    "title": "Aapki Family, Aapka Risk",
+    "subtitle": "Ghar ke log, commute aur budget ke hisaab se personalized clean-air score paayein.",
+    "scoreLabel": "Personal Vulnerability Score"
+  },
+  "routine": {
+    "eyebrow": "Hourly Forecast + Wind + Layer",
+    "title": "Aaj Ki Clean-Air Routine",
+    "subtitle": "Agle 48 ghante ka smog dekhne ke liye Time Machine slider chalayein.",
+    "outdoorPlay": "Kya bacche bahar khel sakte hain?",
+    "openWindows": "Kya abhi khidkiyan kholein?",
+    "notifyBtn": "Best ventilation time par reminder lagayein"
+  },
+  "lab": {
+    "eyebrow": "Interactive Room Cutaway",
+    "title": "Indoor Air Lab",
+    "subtitle": "Room ke kisi bhi part par tap karein aur saste science-backed hacks dekhein.",
+    "mythTitle": "Myth Buster",
+    "mythBody": "Sirf indoor plants smog nahi saaf karte. Ek chhote HEPA purifier jaisa kaam karne ke liye room mein 500+ plants lagane padenge!"
+  },
+  "swaps": {
+    "eyebrow": "Daily + Colony Sustainable Swaps",
+    "title": "Greener Swaps",
+    "subtitle": "Aapke commute aur kitchen ke hisaab se smart before → after badlaav."
+  },
+  "simulator": {
+    "eyebrow": "30-Day Compounding Impact",
+    "title": "Aapka Impact Simulator",
+    "subtitle": "30 din ke habits test karein aur dekhein agar poori building saath de toh aasman kaise saaf hota hai.",
+    "howWeCalc": "Calculation kaise hoti hai"
+  },
+  "assistant": {
+    "eyebrow": "Live AQI + Profile Grounded",
+    "title": "AirNest AI",
+    "subtitle": "English, Hindi ya Hinglish mein type ya mic se poochhein.",
+    "placeholder": "Mask, school travel ya sasta purifier banane ka tareeka poochhein..."
+  },
+  "community": {
+    "eyebrow": "Colony • School • RWA Challenge",
+    "title": "Community Mode",
+    "subtitle": "Anonymous colony code join karein, Clean Air Points kamayein, aur Air Hero try karein."
+  },
+  "footer": {
+    "privacy": "Zero tracking. Aapka data aur location sirf aapke device par rehta hai.",
+    "sources": "Data sources: Open-Meteo Air Quality & Weather, US EPA 2024 AQI, WHO 2021, Berkeley Earth."
+  }
+}

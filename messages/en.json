@@ -1,0 +1,76 @@
+{
+  "nav": {
+    "brand": "AirNest",
+    "air": "Live Air",
+    "family": "Family Risk",
+    "routine": "Routine",
+    "lab": "Indoor Lab",
+    "swaps": "Swaps",
+    "simulator": "Impact",
+    "assistant": "Ask AI",
+    "community": "Community",
+    "demoToggle": "Demo: Delhi 380",
+    "liveToggle": "Live Mode",
+    "brief": "Safety Brief"
+  },
+  "hero": {
+    "eyebrow": "Your Daily Clean-Air Helper",
+    "title": "The Air Around You",
+    "subtitle": "Live air quality turned into simple, affordable daily steps for your home.",
+    "cta": "Build my clean-air plan",
+    "changeLocation": "Change city",
+    "detecting": "Finding nearest air station...",
+    "offlineBanner": "Offline mode: showing your last saved air update.",
+    "cigSentence": "Breathing outside air all day today ≈ smoking ~{count} cigarettes (rough estimate).",
+    "breathBudgetTitle": "Daily Breath Budget",
+    "inversionAlert": "Trapped Smog Alert",
+    "scrollHint": "Scroll down to clear the air and build your plan"
+  },
+  "onboarding": {
+    "eyebrow": "30-Second Setup • No Login Needed",
+    "title": "Your Family, Your Risk",
+    "subtitle": "Get daily tips, mask advice, and ₹0–low-cost room fixes made for your family.",
+    "scoreLabel": "Family Sensitivity Score"
+  },
+  "routine": {
+    "eyebrow": "Hourly Forecast + Trapped Air Check",
+    "title": "Today's Clean-Air Routine",
+    "subtitle": "Slide across the next 48 hours to see when smog rises or clears.",
+    "outdoorPlay": "Outdoor play today?",
+    "openWindows": "Open windows now?",
+    "notifyBtn": "Remind me when air is cleanest"
+  },
+  "lab": {
+    "eyebrow": "Interactive Room View",
+    "title": "Indoor Air Lab",
+    "subtitle": "Tap any spot in the room to see easy fixes and how much cleaner the air gets.",
+    "mythTitle": "Myth Buster",
+    "mythBody": "Houseplants alone cannot clean polluted air. You would need hundreds of plants per room to match one small purifier—keep plants for greenery, not smoke removal."
+  },
+  "swaps": {
+    "eyebrow": "Small Home + Neighbourhood Changes",
+    "title": "Greener Swaps",
+    "subtitle": "Simple before → after switches matched to your travel, kitchen, and budget."
+  },
+  "simulator": {
+    "eyebrow": "30-Day Effect",
+    "title": "Your Impact Simulator",
+    "subtitle": "See what 30 days of clean habits do—for your family and your whole colony.",
+    "howWeCalc": "How we calculate"
+  },
+  "assistant": {
+    "eyebrow": "Uses Live AQI + Your Profile",
+    "title": "AirNest AI",
+    "subtitle": "Ask in English, Hindi, or Hinglish—by typing or voice.",
+    "placeholder": "Ask about masks, kids' school travel, or DIY air filters..."
+  },
+  "community": {
+    "eyebrow": "Colony • School • RWA Group",
+    "title": "Community Mode",
+    "subtitle": "Join safely with a colony code, earn Clean Air Points, or try Kid Air Hero mode."
+  },
+  "footer": {
+    "privacy": "No tracking. Your family profile and location stay saved only on your device.",
+    "sources": "Data sources: Open-Meteo Air & Weather, US EPA AQI, WHO Guidelines, Berkeley Earth."
+  }
+}

@@ -1,0 +1,281 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import {
+  Activity,
+  Bot,
+  CalendarClock,
+  FlaskConical,
+  Globe,
+  Loader2,
+  MapPin,
+  Moon,
+  Settings2,
+  Sun,
+  Users,
+  Wind,
+} from 'lucide-react';
+import { clsx } from 'clsx';
+import { LOCALE_LABELS } from '@/lib/i18n';
+import type { Locale } from '@/lib/schema';
+import { useAirStore } from '@/store/useAir';
+import { useProfileStore } from '@/store/useProfile';
+
+export function Navbar() {
+  const t = useTranslations('nav');
+  const snapshot = useAirStore((s) => s.snapshot);
+  const detectingLocation = useAirStore((s) => s.detectingLocation);
+  const loading = useAirStore((s) => s.loading);
+  const setLocationModalOpen = useAirStore((s) => s.setLocationModalOpen);
+
+  const locale = useProfileStore((s) => s.locale);
+  const setLocale = useProfileStore((s) => s.setLocale);
+  const theme = useProfileStore((s) => s.theme);
+  const toggleTheme = useProfileStore((s) => s.toggleTheme);
+  const textSize = useProfileStore((s) => s.textSize);
+  const setTextSize = useProfileStore((s) => s.setTextSize);
+  const reducedMotionOverride = useProfileStore((s) => s.reducedMotionOverride);
+  const setReducedMotionOverride = useProfileStore((s) => s.setReducedMotionOverride);
+
+  const [scrolled, setScrolled] = useState(false);
+  const [a11yOpen, setA11yOpen] = useState(false);
+
+  useEffect(() => {
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const next = window.scrollY > 40;
+        setScrolled((prev) => (prev === next ? prev : next));
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
+  const navLinks = [
+    { href: '#hero', label: t('air'), icon: Wind },
+    { href: '#dose-meter', label: 'Dose', icon: Activity },
+    { href: '#home-twin', label: 'Home Twin', icon: Users },
+    { href: '#routine', label: t('routine'), icon: CalendarClock },
+    { href: '#smog-replay', label: 'Replay', icon: FlaskConical },
+    { href: '#assistant-section', label: t('assistant'), icon: Bot },
+  ];
+
+  const isLocating = detectingLocation || loading;
+
+  return (
+    <>
+      {/* Desktop Top Floating Liquid Glass Navbar */}
+      <header className="pointer-events-none fixed left-0 right-0 top-3 z-40 px-3 sm:px-6">
+        <div
+          className={clsx(
+            'pointer-events-auto mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full px-3 py-2 transition-colors duration-200 sm:px-5',
+            scrolled ? 'liquid-glass-elevated' : 'liquid-glass',
+            'liquid-refraction-enabled',
+          )}
+        >
+          <span aria-hidden="true" className="liquid-refraction-rim" />
+
+          <div className="relative z-10 flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="flex min-h-[40px] items-center gap-2 rounded-full px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--aqi-badge-bg)] text-[var(--aqi-accent)] shadow-inner">
+                <Wind className="h-4 w-4" />
+              </span>
+              <span className="font-serif text-xl tracking-tight text-[var(--text-primary)]">
+                {t('brand')}
+              </span>
+            </Link>
+
+            <span className="hidden items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--aqi-badge-text)] sm:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-[var(--aqi-accent)]" />
+              AQI {snapshot.current.usAqi}
+            </span>
+          </div>
+
+          <nav aria-label="Primary Navigation" className="relative z-10 hidden items-center gap-1 lg:flex">
+            {navLinks.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              >
+                {item.label}
+              </a>
+            ))}
+            <Link
+              href="/brief"
+              className="min-h-[40px] rounded-full px-3 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10"
+            >
+              {t('brief')}
+            </Link>
+          </nav>
+
+          <div className="relative z-10 flex items-center gap-1.5">
+            {/* Always-Visible Current City + Real Specs Pill */}
+            <button
+              type="button"
+              onClick={() => setLocationModalOpen(true)}
+              aria-label="Current city and live air specs"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)] ring-1 ring-white/15 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              title={`${snapshot.location.name} • US AQI ${snapshot.current.usAqi} • PM2.5 ${snapshot.current.pm25} µg/m³ • ${snapshot.current.temperature}°C • Wind ${snapshot.current.windSpeed} km/h`}
+            >
+              {isLocating ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--aqi-accent)]" />
+              ) : (
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--aqi-accent)]" />
+              )}
+              <span className="max-w-[96px] truncate sm:max-w-[140px]">
+                {isLocating ? 'Locating...' : snapshot.location.name}
+              </span>
+              <span className="hidden opacity-90 sm:inline">
+                • {snapshot.current.pm25} µg/m³ • {snapshot.current.temperature}°C
+              </span>
+            </button>
+
+            {/* Locale Switcher: EN / हिं / Hinglish */}
+            <div
+              role="group"
+              aria-label="Language Switcher"
+              className="flex items-center rounded-full bg-white/10 p-0.5"
+            >
+              {(['en', 'hi', 'hinglish'] as Locale[]).map((loc) => (
+                <button
+                  key={loc}
+                  type="button"
+                  onClick={() => setLocale(loc)}
+                  aria-pressed={locale === loc}
+                  className={clsx(
+                    'min-h-[36px] rounded-full px-2.5 text-[11px] font-semibold transition',
+                    locale === loc
+                      ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
+                  )}
+                >
+                  {LOCALE_LABELS[loc].label}
+                </button>
+              ))}
+            </div>
+
+            {/* Light / Dark Mode Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {/* Accessibility Popover Toggle */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setA11yOpen((v) => !v)}
+                aria-expanded={a11yOpen}
+                aria-label="Accessibility preferences"
+                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              >
+                <Settings2 className="h-4 w-4" />
+              </button>
+
+              {a11yOpen && (
+                <div className="liquid-glass-elevated absolute right-0 top-12 z-50 w-64 rounded-2xl p-4 shadow-2xl">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--aqi-accent)]">
+                      <Globe className="h-3.5 w-3.5" /> Accessibility
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setA11yOpen(false)}
+                      className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">Text Size</p>
+                  <div className="mb-3 grid grid-cols-3 gap-1.5">
+                    {(['normal', 'large', 'xl'] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => setTextSize(sz)}
+                        className={clsx(
+                          'min-h-[36px] rounded-xl text-xs font-medium capitalize transition',
+                          textSize === sz
+                            ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)]'
+                            : 'bg-white/10 text-[var(--text-secondary)]',
+                        )}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setReducedMotionOverride(reducedMotionOverride === true ? false : true)
+                    }
+                    className="flex min-h-[40px] w-full items-center justify-between rounded-xl bg-white/10 px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-white/15"
+                  >
+                    <span>Reduced Motion</span>
+                    <span className="font-semibold text-[var(--aqi-accent)]">
+                      {reducedMotionOverride === true ? 'ON' : 'AUTO'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Thumb-Friendly Morphing Bottom Glass Pill */}
+      <nav
+        aria-label="Mobile Quick Navigation"
+        className="pointer-events-none fixed bottom-3 left-3 right-3 z-40 md:hidden"
+      >
+        <div
+          className={clsx(
+            'pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-full px-2 py-1.5 transition-colors duration-200',
+            scrolled ? 'liquid-glass-elevated' : 'liquid-glass',
+            'liquid-refraction-enabled',
+          )}
+        >
+          <span aria-hidden="true" className="liquid-refraction-rim" />
+          {[
+            { href: '#hero', label: 'Air', icon: Wind },
+            { href: '#routine', label: 'Routine', icon: CalendarClock },
+            { href: '#indoor-lab', label: 'Lab', icon: FlaskConical },
+            { href: '#simulator', label: 'Impact', icon: Activity },
+            { href: '#assistant-section', label: 'AI', icon: Bot },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                className="relative z-10 flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[11px] font-medium text-[var(--text-secondary)] active:scale-95"
+              >
+                <Icon className="h-4 w-4 text-[var(--aqi-accent)]" />
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
+        </div>
+      </nav>
+    </>
+  );
+}
