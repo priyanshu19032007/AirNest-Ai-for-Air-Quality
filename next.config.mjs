@@ -36,6 +36,7 @@ const withPWA = withPWAInit({
 export default function config(phase) {
   return withPWA({
     reactStrictMode: true,
+    output: 'standalone',
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
     images: {
       unoptimized: true,
