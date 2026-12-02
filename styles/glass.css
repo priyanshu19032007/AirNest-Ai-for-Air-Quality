@@ -3,6 +3,11 @@
    Apple visionOS frosted refraction + Nordic atmospheric clarity
    ========================================================================== */
 
+:root {
+  --font-inter-tight: 'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-instrument-serif: 'Instrument Serif', Georgia, serif;
+}
+
 html {
   font-size: calc(clamp(15px, 0.28vw + 14px, 17.5px) * var(--a11y-scale, 1));
   overflow-x: clip;
@@ -12,7 +17,12 @@ html {
 }
 
 @media (min-width: 1920px) {
-  html {
+  :root {
+  --font-inter-tight: 'Inter Tight', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-instrument-serif: 'Instrument Serif', Georgia, serif;
+}
+
+html {
     font-size: calc(clamp(18px, 0.25vw + 13px, 21px) * var(--a11y-scale, 1));
   }
 }

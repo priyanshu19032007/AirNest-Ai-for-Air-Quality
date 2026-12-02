@@ -1,22 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter_Tight, Instrument_Serif } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/Providers';
-
-const interTight = Inter_Tight({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-inter-tight',
-  display: 'swap',
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ['latin'],
-  weight: ['400'],
-  style: ['normal', 'italic'],
-  variable: '--font-instrument-serif',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: 'AirNest — GenAI Urban Air Quality Assistant',
@@ -52,7 +36,6 @@ export default function RootLayout({
       data-aqi-tier="hazardous"
       data-text-size="normal"
       data-reduced-motion="false"
-      className={`${interTight.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning
     >
       <body className="min-h-screen antialiased selection:bg-[var(--aqi-accent)] selection:text-slate-950">
