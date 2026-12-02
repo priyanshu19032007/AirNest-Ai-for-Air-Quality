@@ -74,11 +74,30 @@ export function HourlyForecastChart({ hourly, selectedOffset }: HourlyForecastCh
   }, [data]);
 
   const activeLabel = data[selectedOffset]?.label;
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const [chartWidth, setChartWidth] = React.useState(0);
+
+  React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const nextWidth = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (nextWidth > 0) setChartWidth(nextWidth);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <div className="w-full">
       <p className="sr-only">{summaryText}</p>
-      <div className="h-56 w-full sm:h-64" role="img" aria-label={summaryText}>
+      <div
+        ref={containerRef}
+        data-chart-width={chartWidth || undefined}
+        className="h-56 w-full sm:h-64"
+        role="img"
+        aria-label={summaryText}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
             <defs>

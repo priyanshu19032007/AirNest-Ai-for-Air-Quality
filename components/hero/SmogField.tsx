@@ -187,6 +187,19 @@ export default function SmogField({
     return () => io.disconnect();
   }, []);
 
+  const [compactViewport, setCompactViewport] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? window.innerWidth;
+      setCompactViewport(w < 768);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const sky = computeSkyState({ utcOffsetSeconds, hourOffset, pm25, now });
 
   if (reducedMotion) {
@@ -201,13 +214,13 @@ export default function SmogField({
     >
       <Canvas
         frameloop={inView ? 'always' : 'demand'}
-        dpr={[1, 1.25]}
+        dpr={compactViewport ? [1, 1] : [1, 1.25]}
         camera={{ position: [0, 0, 7], fov: 55 }}
         gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
       >
         <NightStarsField starOpacity={sky.starOpacity} />
         <SmogParticles
-          pm25={pm25}
+          pm25={compactViewport ? pm25 * 0.65 : pm25}
           usAqi={usAqi}
           windSpeed={windSpeed}
           windDirection={windDirection}

@@ -8,16 +8,24 @@ import { simulateHomeTwin } from '@/lib/homeTwin';
 import { INDOOR_INTERVENTIONS } from '@/lib/impactCalc';
 import { useAirStore } from '@/store/useAir';
 import { useBudgetStore } from '@/store/useBudget';
+import { useDailyStore } from '@/store/useDaily';
 import { useHomeStore } from '@/store/useHome';
 import { useProfileStore } from '@/store/useProfile';
 import { ExplainWhyPopover } from './ExplainWhyPopover';
 
 export function BreathBudgetRing() {
   const t = useTranslations('hero');
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+
   const snapshot = useAirStore((s) => s.snapshot);
   const profile = useProfileStore((s) => s.profile);
   const activeIndoorIds = useBudgetStore((s) => s.activeIndoorIds);
   const completedRoutineIds = useBudgetStore((s) => s.completedRoutineIds);
+  const rawDailySavedUgHrs = useDailyStore((s) =>
+    Object.values(s.completedTaskUgHrs).reduce((sum, val) => sum + val, 0),
+  );
+  const dailySavedUgHrs = mounted ? rawDailySavedUgHrs : 0;
   const { rooms, manualSensorPm25 } = useHomeStore();
 
   const vuln = calculateVulnerabilityScore(profile);
@@ -35,7 +43,7 @@ export function BreathBudgetRing() {
   const budget = computeBreathBudget(
     snapshot.current.pm25,
     vuln.score,
-    homeTwinSavedUgHrs + indoorSavedUgHrs + routineSavedUgHrs,
+    homeTwinSavedUgHrs + indoorSavedUgHrs + routineSavedUgHrs + dailySavedUgHrs,
   );
 
   const radius = 44;

@@ -26,6 +26,11 @@ function ModuleSkeleton({ label }: { label: string }) {
   );
 }
 
+const DailyToolkitSection = dynamic(
+  () => import('@/components/daily/DailyToolkitSection').then((m) => m.DailyToolkitSection),
+  { ssr: false, loading: () => <ModuleSkeleton label="Daily Air Action Toolkit" /> },
+);
+
 const InhaledDoseSection = dynamic(
   () => import('@/components/signature/InhaledDoseSection').then((m) => m.InhaledDoseSection),
   { loading: () => <ModuleSkeleton label="Family Inhaled Dose Meter" /> },
@@ -147,7 +152,11 @@ export function HomeExperience() {
         </ErrorBoundary>
 
         {/* Below-the-Fold Lazy-Loaded Responsive Sections (Each handles its own max-w-7xl padding cleanly) */}
-        <div className="grid grid-cols-1 gap-4 pb-12 sm:gap-6">
+        <div className="grid grid-cols-1 gap-4 pb-24 sm:gap-6 md:pb-12">
+            <ErrorBoundary fallbackTitle="Daily Air Action Toolkit Unavailable">
+              <DailyToolkitSection />
+            </ErrorBoundary>
+
             <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
               <OnboardingSection />
             </ErrorBoundary>

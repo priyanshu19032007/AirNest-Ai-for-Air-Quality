@@ -64,9 +64,9 @@ export function Navbar() {
 
   const navLinks = [
     { href: '#hero', label: t('air'), icon: Wind },
+    { href: '#daily-toolkit', label: 'Daily', icon: CalendarClock },
     { href: '#dose-meter', label: 'Dose', icon: Activity },
-    { href: '#home-twin', label: 'Home Twin', icon: Users },
-    { href: '#routine', label: t('routine'), icon: CalendarClock },
+    { href: '#home-twin', label: 'Twin', icon: Users },
     { href: '#smog-replay', label: 'Replay', icon: FlaskConical },
     { href: '#assistant-section', label: t('assistant'), icon: Bot },
   ];
@@ -76,43 +76,43 @@ export function Navbar() {
   return (
     <>
       {/* Desktop Top Floating Liquid Glass Navbar */}
-      <header className="pointer-events-none fixed left-0 right-0 top-3 z-40 px-3 sm:px-6">
+      <header className="pointer-events-none fixed left-0 right-0 top-[max(0.5rem,env(safe-area-inset-top))] z-40 px-2 sm:top-3 sm:px-6">
         <div
           className={clsx(
-            'pointer-events-auto mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full px-3 py-2 transition-colors duration-200 sm:px-5',
+            'pointer-events-auto mx-auto flex max-w-7xl items-center justify-between gap-1 rounded-full px-2 py-1.5 transition-colors duration-200 sm:gap-2 sm:px-5 sm:py-2 2xl:max-w-[1400px] 3xl:max-w-[1560px]',
             scrolled ? 'liquid-glass-elevated' : 'liquid-glass',
             'liquid-refraction-enabled',
           )}
         >
           <span aria-hidden="true" className="liquid-refraction-rim" />
 
-          <div className="relative z-10 flex shrink-0 items-center gap-2">
+          <div className="relative z-10 flex min-w-0 shrink-0 items-center gap-1 min-[375px]:gap-2">
             <Link
               href="/"
-              className="flex min-h-[40px] items-center gap-2 rounded-full px-1.5 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full px-1 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--aqi-badge-bg)] text-[var(--aqi-accent)] shadow-inner">
-                <Wind className="h-4 w-4" />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--aqi-badge-bg)] text-[var(--aqi-accent)] shadow-inner sm:h-8 sm:w-8">
+                <Wind className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </span>
-              <span className="font-serif text-lg tracking-tight text-[var(--text-primary)] sm:text-xl">
+              <span className="hidden font-serif text-base tracking-tight text-[var(--text-primary)] min-[360px]:inline min-[375px]:text-lg sm:text-xl">
                 {t('brand')}
               </span>
             </Link>
 
-            <span className="hidden items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--aqi-badge-text)] xl:inline-flex">
+            <span className="hidden items-center gap-1 rounded-full bg-[var(--aqi-badge-bg)] px-2 py-1 text-xs font-semibold text-[var(--aqi-badge-text)] xl:inline-flex">
               <span className="h-2 w-2 rounded-full bg-[var(--aqi-accent)]" />
               AQI {Math.round(snapshot.current.usAqi)}
             </span>
           </div>
 
-          <nav aria-label="Primary Navigation" className="relative z-10 hidden items-center gap-0.5 lg:flex">
+          <nav aria-label="Primary Navigation" className="relative z-10 hidden min-w-0 items-center gap-0.5 lg:flex">
             {navLinks.map((item) =>
               item.href === '#assistant-section' ? (
                 <button
                   key={item.href}
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('airnest:open-ai'))}
-                  className="min-h-[40px] whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] xl:px-3"
+                  className="min-h-[40px] whitespace-nowrap rounded-full px-2 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] xl:px-2.5"
                 >
                   {item.label}
                 </button>
@@ -120,7 +120,7 @@ export function Navbar() {
                 <a
                   key={item.href}
                   href={item.href}
-                  className="min-h-[40px] whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] xl:px-3"
+                  className="min-h-[40px] whitespace-nowrap rounded-full px-2 py-2 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] xl:px-2.5"
                 >
                   {item.label}
                 </a>
@@ -128,19 +128,19 @@ export function Navbar() {
             )}
             <Link
               href="/brief"
-              className="min-h-[40px] whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10 xl:px-3"
+              className="min-h-[40px] whitespace-nowrap rounded-full px-2 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10 xl:px-2.5"
             >
-              {t('brief')}
+              Brief
             </Link>
           </nav>
 
-          <div className="relative z-10 flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="relative z-10 flex shrink-0 items-center gap-0.5 sm:gap-1.5">
             {/* Always-Visible Current City + Real Specs Pill */}
             <button
               type="button"
               onClick={() => setLocationModalOpen(true)}
               aria-label="Current city and live air specs"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[var(--aqi-badge-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)] ring-1 ring-white/15 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:min-h-[40px] sm:px-3"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-[var(--aqi-badge-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--aqi-badge-text)] ring-1 ring-white/15 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:gap-1.5 sm:px-3"
               title={`${snapshot.location.name} • US AQI ${Math.round(snapshot.current.usAqi)} • PM2.5 ~${Math.round(snapshot.current.pm25)} µg/m³ • ~${Math.round(snapshot.current.temperature)}°C`}
             >
               {isLocating ? (
@@ -148,11 +148,8 @@ export function Navbar() {
               ) : (
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--aqi-accent)]" />
               )}
-              <span className="max-w-[78px] truncate sm:max-w-[120px] xl:max-w-[140px]">
+              <span className="max-w-[50px] truncate min-[375px]:max-w-[78px] sm:max-w-[120px] xl:max-w-[140px]">
                 {isLocating ? 'Locating...' : snapshot.location.name}
-              </span>
-              <span className="hidden opacity-90 xl:inline">
-                • ~{Math.round(snapshot.current.pm25)} µg/m³ • ~{Math.round(snapshot.current.temperature)}°C
               </span>
             </button>
 
@@ -185,7 +182,7 @@ export function Navbar() {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:h-10 sm:w-10"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -196,7 +193,7 @@ export function Navbar() {
               onClick={triggerOnboardingTourRestart}
               aria-label="Restart dashboard guide"
               title="Dashboard Tour (?)"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:h-10 sm:w-10"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
             >
               <HelpCircle className="h-4 w-4" />
             </button>
@@ -208,7 +205,7 @@ export function Navbar() {
                 onClick={() => setA11yOpen((v) => !v)}
                 aria-expanded={a11yOpen}
                 aria-label="Accessibility preferences"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:h-10 sm:w-10"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/10 text-[var(--text-primary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
               >
                 <Settings2 className="h-4 w-4" />
               </button>
@@ -293,11 +290,11 @@ export function Navbar() {
       {/* Mobile Thumb-Friendly Morphing Bottom Glass Pill */}
       <nav
         aria-label="Mobile Quick Navigation"
-        className="pointer-events-none fixed bottom-4 left-3 right-24 z-40 md:hidden"
+        className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-2 right-[4.25rem] z-40 md:hidden"
       >
         <div
           className={clsx(
-            'pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-full px-2 py-1.5 transition-colors duration-200',
+            'pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-full px-1.5 py-1 transition-colors duration-200 sm:px-2 sm:py-1.5',
             scrolled ? 'liquid-glass-elevated' : 'liquid-glass',
             'liquid-refraction-enabled',
           )}
@@ -305,7 +302,7 @@ export function Navbar() {
           <span aria-hidden="true" className="liquid-refraction-rim" />
           {[
             { href: '#hero', label: 'Air', icon: Wind },
-            { href: '#routine', label: 'Routine', icon: CalendarClock },
+            { href: '#daily-toolkit', label: 'Daily', icon: CalendarClock },
             { href: '#indoor-lab', label: 'Lab', icon: FlaskConical },
             { href: '#simulator', label: 'Impact', icon: Activity },
             { href: '#assistant-section', label: 'AI', icon: Bot },
@@ -317,7 +314,7 @@ export function Navbar() {
                   key={item.href}
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('airnest:open-ai'))}
-                  className="relative z-10 flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium text-[var(--text-secondary)] active:scale-95"
+                  className="relative z-10 flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-[var(--text-secondary)] active:scale-95"
                 >
                   <Icon className="h-4 w-4 text-[var(--aqi-accent)]" />
                   <span>{item.label}</span>
@@ -328,7 +325,7 @@ export function Navbar() {
               <a
                 key={item.href}
                 href={item.href}
-                className="relative z-10 flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium text-[var(--text-secondary)] active:scale-95"
+                className="relative z-10 flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-[var(--text-secondary)] active:scale-95"
               >
                 <Icon className="h-4 w-4 text-[var(--aqi-accent)]" />
                 <span>{item.label}</span>

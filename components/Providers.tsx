@@ -44,7 +44,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     hydrateOfflineCache();
 
-    if (typeof navigator !== 'undefined') {
+    if (process.env.NEXT_PUBLIC_DEMO === 'true') {
+      useAirStore.getState().enableDemoMode();
+      setOffline(false);
+    } else if (typeof navigator !== 'undefined') {
       setOffline(!navigator.onLine);
       const state = useAirStore.getState();
       if (navigator.onLine) {

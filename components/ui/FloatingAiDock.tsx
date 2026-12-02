@@ -323,10 +323,10 @@ export function FloatingAiDock() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open AirNest AI Chat"
-        className="fixed bottom-6 right-6 z-50 inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-2.5 rounded-full border border-slate-200 bg-slate-900 px-4 py-3 text-base font-semibold text-white shadow-2xl transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] dark:border-white/20 dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)] sm:px-5"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-50 inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-2.5 rounded-full border border-slate-200 bg-slate-900 px-3 py-3 text-base font-semibold text-white shadow-2xl transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] dark:border-white/20 dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)] sm:bottom-6 sm:right-6 sm:px-5"
       >
         <Bot className="h-6 w-6 text-[var(--aqi-accent)]" />
-        <span className="hidden sm:inline">Ask AirNest AI</span>
+        <span className="hidden md:inline">Ask AirNest AI</span>
       </button>
     </>
   );
