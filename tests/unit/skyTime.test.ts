@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeSkyState } from '@/lib/skyTime';
+import { computeSkyState, formatCityTime, getCityHour } from '@/lib/skyTime';
 
 describe('skyTime', () => {
   it('renders daytime sun and zero stars during midday', () => {
@@ -25,5 +25,24 @@ describe('skyTime', () => {
     expect(sky.moonVisible).toBe(true);
     expect(sky.sunVisible).toBe(false);
     expect(sky.starOpacity).toBeGreaterThan(0.5);
+  });
+
+  it('formats the city clock deterministically in 24-hour time', () => {
+    const sky = computeSkyState({
+      utcOffsetSeconds: 19800,
+      now: new Date('2026-12-01T14:11:00Z'),
+    });
+
+    expect(sky.localTimeLabel).toBe('19:41');
+  });
+
+  it('formats forecast timestamps consistently across server and browser time zones', () => {
+    const localWallTime = '2026-12-02T15:00';
+    const utcTime = '2026-12-02T09:30:00Z';
+
+    expect(formatCityTime(localWallTime, 19800)).toBe('3:00 PM');
+    expect(formatCityTime(utcTime, 19800)).toBe('3:00 PM');
+    expect(getCityHour(localWallTime, 19800)).toBe(15);
+    expect(getCityHour(utcTime, 19800)).toBe(15);
   });
 });

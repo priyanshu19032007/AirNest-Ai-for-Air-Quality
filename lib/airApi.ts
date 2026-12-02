@@ -1,5 +1,6 @@
 import { calculateInversionRisk, getDominantPollutant, pm25ToUsAqi } from './aqiMath';
 import { getDemoDelhiWinterSnapshot } from './demoData';
+import { formatCityTime, getCityLocalDate } from './skyTime';
 import type { AirSnapshot, GeocodeResult, HourlyForecastPoint, UserProfile } from './schema';
 
 export interface RoutineActivityItem {
@@ -121,7 +122,9 @@ export async function fetchOpenMeteoAirAndWeather(params: {
   const curO3 = Number(aqData.current?.ozone ?? hourly[0]?.o3 ?? 40);
   const curCo = Number(aqData.current?.carbon_monoxide ?? hourly[0]?.co ?? 380);
   const curUsAqi = Number(aqData.current?.us_aqi ?? hourly[0]?.usAqi ?? pm25ToUsAqi(curPm25));
-  const curEuAqi = Number(aqData.current?.european_aqi ?? hourly[0]?.euAqi ?? Math.round(curUsAqi * 0.48));
+  const curEuAqi = Number(
+    aqData.current?.european_aqi ?? hourly[0]?.euAqi ?? Math.round(curUsAqi * 0.48),
+  );
   const curTemp = Number(wxData.current?.temperature_2m ?? hourly[0]?.temperature ?? 22);
   const curHum = Number(wxData.current?.relative_humidity_2m ?? hourly[0]?.humidity ?? 55);
   const curWind = Number(wxData.current?.wind_speed_10m ?? hourly[0]?.windSpeed ?? 8);
@@ -246,11 +249,7 @@ export async function fetchOpenMeteoAirAndWeather(params: {
   return baseSnapshot;
 }
 
-async function fetchWithTimeout(
-  url: string,
-  ms: number,
-  init?: RequestInit,
-): Promise<Response> {
+async function fetchWithTimeout(url: string, ms: number, init?: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), ms);
   try {
@@ -608,10 +607,7 @@ export async function reverseGeocodeCoords(
  * Fetch nearby named neighbourhoods, wards, towns, and surrounding villages around a point
  * via OpenStreetMap Overpass + Photon so the interactive map highlights real local places.
  */
-export async function fetchNearbyLocalities(
-  lat: number,
-  lon: number,
-): Promise<NearbyLocality[]> {
+export async function fetchNearbyLocalities(lat: number, lon: number): Promise<NearbyLocality[]> {
   const results: NearbyLocality[] = [];
 
   try {
@@ -733,10 +729,13 @@ export function buildCleanAirRoutine(
   const cleanest = sortedByClean[0] ?? air.hourly[0];
   const dirtiest = sortedByClean[sortedByClean.length - 1] ?? air.hourly[0];
 
+  const utcOffsetSeconds = air.location.utcOffsetSeconds ?? 0;
   const formatRange = (iso: string) => {
-    const start = new Date(iso);
-    const end = new Date(start.getTime() + 2 * 3600 * 1000);
-    const fmt = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const start = getCityLocalDate(iso, utcOffsetSeconds);
+    if (!start) return 'Time unavailable';
+    const end = new Date(start.getTime() + 2 * 3600_000);
+    const fmt = (date: Date) =>
+      formatCityTime(date.toISOString(), 0, { hour: 'numeric', minute: '2-digit' });
     return `${fmt(start)} – ${fmt(end)}`;
   };
 

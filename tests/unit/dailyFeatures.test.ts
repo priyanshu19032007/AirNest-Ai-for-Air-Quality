@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { getDemoDelhiWinterSnapshot } from '@/lib/demoData';
-import { AQI_THRESHOLDS, CHECKLIST_CONFIG, HELPLINES_DEFAULT_EMPTY, VOICE_BRIEF_LIMITS } from '@/lib/constants';
+import {
+  AQI_THRESHOLDS,
+  CHECKLIST_CONFIG,
+  HELPLINES_DEFAULT_EMPTY,
+  VOICE_BRIEF_LIMITS,
+} from '@/lib/constants';
 import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
+import { isDailyAlertDue } from '@/lib/daily/alertSchedule';
 import {
   normalizeStreakForDate,
   selectDailyChecklistTasks,
   updateStreakOnTaskToggle,
 } from '@/lib/daily/checklist';
-import { buildVoiceBriefScript, findMatchingSpeechVoice } from '@/lib/daily/voiceBrief';
+import { buildVoiceBriefScript } from '@/lib/daily/voiceBrief';
 import { analyzeIcsForAirClashes, buildSampleFamilyIcs } from '@/lib/daily/calendarShield';
 import { buildCivicLetter } from '@/lib/daily/letterTemplate';
 import { evaluateCostGuide } from '@/lib/daily/costGuide';
+import {
+  CITY_SUMMARY_LANGUAGES,
+  formatCityWeatherSummary,
+  INDIAN_LANGUAGES,
+} from '@/lib/indianLanguages';
+import { getTtsVoices } from '@/lib/speech';
 import {
   buildSafeContactHref,
   createHelplineEntry,
@@ -61,8 +73,37 @@ describe('Daily Features D1-D7 pure modules', () => {
     expect(hg.message).toContain('Kids outdoor?');
   });
 
+  it('D1: schedules one alert per local day and builds a five-line summary in all 22 languages', () => {
+    const before = new Date(2026, 11, 2, 7, 29);
+    const atTime = new Date(2026, 11, 2, 7, 30);
+    const todayKey = '2026-12-02';
+
+    expect(isDailyAlertDue(before, '07:30', null)).toBe(false);
+    expect(isDailyAlertDue(atTime, '07:30', null)).toBe(true);
+    expect(isDailyAlertDue(atTime, '07:30', todayKey)).toBe(false);
+    expect(isDailyAlertDue(atTime, '25:30', null)).toBe(false);
+    expect(INDIAN_LANGUAGES).toHaveLength(22);
+    expect(CITY_SUMMARY_LANGUAGES).toHaveLength(23);
+
+    const snapshot = makeSnapshot(180);
+    expect(formatCityWeatherSummary(snapshot, 'en')).toContain('180');
+    expect(formatCityWeatherSummary(snapshot, 'bn')).toContain(
+      new Intl.NumberFormat('bn-IN', { maximumFractionDigits: 0, useGrouping: false }).format(180),
+    );
+    for (const language of CITY_SUMMARY_LANGUAGES) {
+      const summary = formatCityWeatherSummary(snapshot, language.code);
+      expect(summary.split('\n')).toHaveLength(5);
+      expect(summary).toContain(snapshot.location.name);
+    }
+  });
+
   it('D2: picks 3-5 tasks matching rules and resets streak if a day is missed', () => {
-    const highTasks = selectDailyChecklistTasks(makeSnapshot(220), DEMO_PROFILE, 'en', '2026-12-02');
+    const highTasks = selectDailyChecklistTasks(
+      makeSnapshot(220),
+      DEMO_PROFILE,
+      'en',
+      '2026-12-02',
+    );
     const goodTasks = selectDailyChecklistTasks(makeSnapshot(35), DEMO_PROFILE, 'en', '2026-12-02');
 
     expect(highTasks.length).toBeGreaterThanOrEqual(CHECKLIST_CONFIG.MIN_TASKS);
@@ -83,7 +124,7 @@ describe('Daily Features D1-D7 pure modules', () => {
     expect(toggled.lastActiveDateKey).toBe('2026-12-02');
   });
 
-  it('D3: builds concise voice brief under word limit and gracefully returns null for missing voices', () => {
+  it('D3: builds concise voice briefs and exposes the configured Indian TTS voices', () => {
     const snap = makeSnapshot(160);
     const en = buildVoiceBriefScript(snap, DEMO_PROFILE, 'en');
     const hi = buildVoiceBriefScript(snap, DEMO_PROFILE, 'hi');
@@ -93,9 +134,43 @@ describe('Daily Features D1-D7 pure modules', () => {
     expect(hi.length).toBeGreaterThan(10);
     expect(mr.length).toBeGreaterThan(10);
 
-    const onlyEnglishVoices = [{ lang: 'en-US', name: 'English' } as SpeechSynthesisVoice];
-    expect(findMatchingSpeechVoice(onlyEnglishVoices, 'en')?.lang).toBe('en-US');
-    expect(findMatchingSpeechVoice(onlyEnglishVoices, 'mr')).toBeNull();
+    expect(getTtsVoices('hi').map((voice) => voice.id)).toEqual([
+      'hi-IN-MadhurNeural',
+      'hi-IN-SwaraNeural',
+    ]);
+    expect(getTtsVoices('en').map((voice) => voice.id)).toEqual([
+      'en-IN-PrabhatNeural',
+      'en-IN-NeerjaNeural',
+    ]);
+    expect(getTtsVoices('gu').map((voice) => voice.id)).toEqual([
+      'gu-IN-NiranjanNeural',
+      'gu-IN-DhwaniNeural',
+    ]);
+    expect(getTtsVoices('kn').map((voice) => voice.id)).toEqual([
+      'kn-IN-GaganNeural',
+      'kn-IN-SapnaNeural',
+    ]);
+    expect(getTtsVoices('ml').map((voice) => voice.id)).toEqual([
+      'ml-IN-MidhunNeural',
+      'ml-IN-SobhanaNeural',
+    ]);
+    expect(getTtsVoices('ur').map((voice) => voice.id)).toEqual([
+      'ur-IN-SalmanNeural',
+      'ur-IN-GulNeural',
+    ]);
+    expect(getTtsVoices('pa').map((voice) => voice.id)).toEqual(['gtts:pa']);
+    expect(getTtsVoices('as').map((voice) => voice.id)).toEqual(['facebook/mms-tts-asm']);
+    expect(getTtsVoices('brx').map((voice) => voice.id)).toEqual(['facebook/mms-tts-brx']);
+    expect(getTtsVoices('doi').map((voice) => voice.id)).toEqual(['facebook/mms-tts-doi']);
+    expect(getTtsVoices('ks').map((voice) => voice.id)).toEqual(['facebook/mms-tts-kas']);
+    expect(getTtsVoices('kok').map((voice) => voice.id)).toEqual(['facebook/mms-tts-kok']);
+    expect(getTtsVoices('mai').map((voice) => voice.id)).toEqual(['facebook/mms-tts-mai']);
+    expect(getTtsVoices('mni').map((voice) => voice.id)).toEqual(['facebook/mms-tts-mni']);
+    expect(getTtsVoices('or').map((voice) => voice.id)).toEqual(['facebook/mms-tts-ory']);
+    expect(getTtsVoices('sa').map((voice) => voice.id)).toEqual(['facebook/mms-tts-san']);
+    expect(getTtsVoices('sat').map((voice) => voice.id)).toEqual(['facebook/mms-tts-sat']);
+    expect(getTtsVoices('sd').map((voice) => voice.id)).toEqual(['facebook/mms-tts-snd']);
+    expect(CITY_SUMMARY_LANGUAGES.every(({ code }) => getTtsVoices(code).length > 0)).toBe(true);
   });
 
   it('D4: parses sample .ics on device and flags >= 1 clash above kids threshold', () => {
@@ -109,6 +184,12 @@ describe('Daily Features D1-D7 pure modules', () => {
     expect(result.clashes[0].peakAqi).toBeGreaterThanOrEqual(AQI_THRESHOLDS.KIDS_OUTDOOR_CAUTION);
     expect(result.clashes[0].betterSlotLabel).toBeTruthy();
     expect(result.parentsGroupMessage).toContain(snap.location.name);
+  });
+
+  it('D4: reports invalid calendar text as an import error', () => {
+    const result = analyzeIcsForAirClashes('not a calendar', makeSnapshot(180), 'en');
+    expect(result.error).toBeTruthy();
+    expect(result.totalParsed).toBe(0);
   });
 
   it('D5: builds school/society letter strictly from provided city, date, AQI, and ask', () => {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenAI } from '@google/genai';
+import { CITY_SUMMARY_LANGUAGES } from '@/lib/indianLanguages';
 import {
   buildAssistantSystemPrompt,
   buildContextualFallbackResponse,
@@ -37,9 +38,7 @@ const rateBuckets = new Map<string, number[]>();
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
-  const timestamps = (rateBuckets.get(ip) ?? []).filter(
-    (t) => now - t < RATE_LIMIT_WINDOW_MS,
-  );
+  const timestamps = (rateBuckets.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
   if (timestamps.length >= RATE_LIMIT_MAX) {
     rateBuckets.set(ip, timestamps);
     return true;
@@ -88,11 +87,7 @@ function getConfiguredKeys() {
  */
 export async function GET() {
   const { geminiKey, anthropicKey } = getConfiguredKeys();
-  const activeProvider = geminiKey
-    ? 'gemini'
-    : anthropicKey
-      ? 'anthropic'
-      : 'local-engine';
+  const activeProvider = geminiKey ? 'gemini' : anthropicKey ? 'anthropic' : 'local-engine';
   const model =
     activeProvider === 'gemini'
       ? GEMINI_MODEL
@@ -146,7 +141,11 @@ export async function POST(req: NextRequest) {
     locale,
     exposureContext,
     preferredProvider = 'auto',
+    responseLanguage,
   } = parsed.data;
+  const selectedResponseLanguage = CITY_SUMMARY_LANGUAGES.find(
+    (language) => language.code === responseLanguage,
+  );
 
   const cleanMessages = messages.map((m) => ({
     role: m.role,
@@ -180,6 +179,7 @@ export async function POST(req: NextRequest) {
       profile,
       locale,
       exposureContext,
+      responseLanguage: selectedResponseLanguage?.code,
     });
     const instantSource = quickSocial
       ? useGemini
@@ -215,7 +215,13 @@ export async function POST(req: NextRequest) {
     return new Response(stream, { headers: sseHeaders });
   }
 
-  const systemPrompt = buildAssistantSystemPrompt({ air, profile, locale, exposureContext });
+  const systemPrompt = buildAssistantSystemPrompt({
+    air,
+    profile,
+    locale,
+    exposureContext,
+    responseLanguage: selectedResponseLanguage?.code,
+  });
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -266,10 +272,7 @@ export async function POST(req: NextRequest) {
           });
 
           for await (const event of messageStream) {
-            if (
-              event.type === 'content_block_delta' &&
-              event.delta.type === 'text_delta'
-            ) {
+            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
               const text = event.delta.text;
               accumulated += text;
               controller.enqueue(streamEvent({ type: 'delta', text }));
@@ -288,6 +291,7 @@ export async function POST(req: NextRequest) {
               profile,
               locale,
               exposureContext,
+              responseLanguage: selectedResponseLanguage?.code,
             });
 
         controller.enqueue(
@@ -315,10 +319,7 @@ export async function POST(req: NextRequest) {
               })),
             });
             for await (const event of messageStream) {
-              if (
-                event.type === 'content_block_delta' &&
-                event.delta.type === 'text_delta'
-              ) {
+              if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
                 claudeAcc += event.delta.text;
                 controller.enqueue(streamEvent({ type: 'delta', text: event.delta.text }));
               }
@@ -343,6 +344,7 @@ export async function POST(req: NextRequest) {
           profile,
           locale,
           exposureContext,
+          responseLanguage: selectedResponseLanguage?.code,
         });
         controller.enqueue(
           streamEvent({

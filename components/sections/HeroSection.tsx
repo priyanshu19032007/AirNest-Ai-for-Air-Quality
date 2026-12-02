@@ -37,21 +37,33 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { MagneticButton } from '@/components/ui/MagneticButton';
 import { ExplainWhyPopover } from '@/components/ui/ExplainWhyPopover';
 import { BreathBudgetRing } from '@/components/ui/BreathBudgetRing';
+import { CityVoiceSummary } from '@/components/ui/CityVoiceSummary';
 import { SmogFieldDynamic } from '@/components/hero/SmogFieldDynamic';
 
-function formatShortHour(isoTime: string): string {
+function getForecastHour(isoTime: string, utcOffsetSeconds = 0): number | null {
+  const localHour = /^\d{4}-\d{2}-\d{2}T(\d{2})(?::\d{2})?$/.exec(isoTime);
+  if (localHour) return Number(localHour[2]);
   const date = new Date(isoTime);
-  if (Number.isNaN(date.getTime())) return '2 PM';
-  return date.toLocaleTimeString([], { hour: 'numeric' });
+  return Number.isNaN(date.getTime())
+    ? null
+    : new Date(date.getTime() + utcOffsetSeconds * 1000).getUTCHours();
 }
 
-function getCleanestDaytimeWindow(hourly: HourlyForecastPoint[]): string {
+function formatShortHour(hour: number): string {
+  const normalized = ((hour % 24) + 24) % 24;
+  return `${normalized % 12 || 12} ${normalized < 12 ? 'AM' : 'PM'}`;
+}
+
+function getCleanestDaytimeWindow(
+  hourly: HourlyForecastPoint[],
+  utcOffsetSeconds?: number,
+): string {
   const upcoming = hourly.slice(0, 24);
   if (upcoming.length === 0) return '2 PM - 4 PM';
 
   const daytime = upcoming.filter((pt) => {
-    const hr = new Date(pt.time).getHours();
-    return hr >= 6 && hr <= 19;
+    const hr = getForecastHour(pt.time, utcOffsetSeconds);
+    return hr !== null && hr >= 6 && hr <= 19;
   });
   const pool = daytime.length >= 2 ? daytime : upcoming;
 
@@ -65,10 +77,9 @@ function getCleanestDaytimeWindow(hourly: HourlyForecastPoint[]): string {
     }
   }
 
-  const start = formatShortHour(pool[bestIndex].time);
-  const endDate = new Date(pool[bestIndex].time);
-  endDate.setHours(endDate.getHours() + 2);
-  const end = endDate.toLocaleTimeString([], { hour: 'numeric' });
+  const startHour = getForecastHour(pool[bestIndex].time, utcOffsetSeconds);
+  const start = formatShortHour(startHour ?? 14);
+  const end = formatShortHour((startHour ?? 14) + 2);
   return `${start} - ${end}`;
 }
 
@@ -133,6 +144,14 @@ export function HeroSection() {
   const targetAqi = Math.round(snapshot.current.usAqi);
   const [displayAqi, setDisplayAqi] = useState(targetAqi);
   const [showDetails, setShowDetails] = useState(false);
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const updateTime = () => setNow(new Date());
+    updateTime();
+    const timer = window.setInterval(updateTime, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -160,6 +179,7 @@ export function HeroSection() {
     utcOffsetSeconds: snapshot.location.utcOffsetSeconds,
     hourOffset,
     pm25: snapshot.current.pm25,
+    now: now ?? new Date(0),
   });
 
   const SkyIcon =
@@ -184,22 +204,28 @@ export function HeroSection() {
     snapshot.current.inversionRisk === 'High' || snapshot.current.inversionRisk === 'Severe';
 
   const cleanestWindow = useMemo(
-    () => getCleanestDaytimeWindow(snapshot.hourly),
-    [snapshot.hourly],
+    () => getCleanestDaytimeWindow(snapshot.hourly, snapshot.location.utcOffsetSeconds),
+    [snapshot.hourly, snapshot.location.utcOffsetSeconds],
   );
   const hasKids = profile.members.includes('kids');
-  const primaryInsight = getHeroActionSentence(
-    targetAqi,
-    cleanestWindow,
-    hasKids,
-    locale,
-  );
+  const primaryInsight = getHeroActionSentence(targetAqi, cleanestWindow, hasKids, locale);
 
   const roundedPm25 = Math.round(snapshot.current.pm25);
   const roundedTemp = Math.round(snapshot.current.temperature);
   const roundedHumidity = Math.round(snapshot.current.humidity);
   const roundedWind = Math.round(snapshot.current.windSpeed);
   const roundedVisibilityKm = Math.max(1, Math.round(snapshot.current.visibility / 1000));
+  const updatedAt = new Date(
+    new Date(snapshot.fetchedAt).getTime() + (snapshot.location.utcOffsetSeconds ?? 0) * 1000,
+  );
+  const updatedAtLabel = now
+    ? updatedAt.toLocaleTimeString('en-GB', {
+        timeZone: 'UTC',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      })
+    : '--:--';
 
   const pollutantRows = [
     { name: 'PM2.5 (Fine)', val: Math.round(snapshot.current.pm25), who: 15, max: 300 },
@@ -243,7 +269,7 @@ export function HeroSection() {
           <span className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50/95 px-3.5 py-1.5 text-sm font-medium text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 sm:min-h-[44px] sm:px-4 sm:text-base">
             <SkyIcon className="h-4 w-4 text-[var(--aqi-accent)]" />
             <span className="capitalize">{sky.phase} Sky</span>
-            <span>• {sky.localTimeLabel}</span>
+            <span>• {now ? sky.localTimeLabel : '--:--'}</span>
           </span>
 
           <button
@@ -288,7 +314,7 @@ export function HeroSection() {
             <GlassCard
               variant="hero"
               refraction
-              className="h-full border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl sm:p-6 lg:p-7 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100"
+              className="h-full border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-6 lg:p-7"
             >
               {loading && !snapshot.hourly.length ? (
                 <div className="space-y-4">
@@ -312,23 +338,18 @@ export function HeroSection() {
                         className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-base font-medium text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                       >
                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                        <span>
-                          {new Date(snapshot.fetchedAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
+                        <span>{updatedAtLabel}</span>
                       </button>
                     </div>
 
-                    <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+                    <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
                       {t('title')}
                     </h1>
 
                     <div className="mt-3 flex flex-wrap items-baseline gap-4">
                       <span
                         aria-live="polite"
-                        className="text-6xl font-bold tracking-tight text-slate-900 sm:text-7xl dark:text-white"
+                        className="text-6xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-7xl"
                       >
                         {displayAqi}
                       </span>
@@ -342,8 +363,10 @@ export function HeroSection() {
                       </div>
                     </div>
 
+                    <CityVoiceSummary snapshot={snapshot} variant="hero" />
+
                     {/* ONE clear action-oriented sentence */}
-                    <p className="mt-4 rounded-2xl border border-slate-200 bg-white/90 p-4 text-base font-semibold leading-relaxed text-slate-900 shadow-sm sm:p-5 sm:text-lg dark:border-slate-700 dark:bg-slate-800/90 dark:text-white">
+                    <p className="mt-4 rounded-2xl border border-slate-200 bg-white/90 p-4 text-base font-semibold leading-relaxed text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-800/90 dark:text-white sm:p-5 sm:text-lg">
                       {primaryInsight}
                     </p>
                   </div>
@@ -387,7 +410,7 @@ export function HeroSection() {
           <div className="lg:col-span-5">
             <GlassCard
               variant="elevated"
-              className="flex h-full flex-col justify-between border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl sm:p-6 lg:p-7 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100"
+              className="flex h-full flex-col justify-between border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-6 lg:p-7"
             >
               <div className="space-y-5">
                 <div className="flex items-start justify-between gap-3">
@@ -408,17 +431,13 @@ export function HeroSection() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-                    <p className="text-base font-medium text-slate-700 dark:text-slate-300">
-                      Temp
-                    </p>
+                    <p className="text-base font-medium text-slate-700 dark:text-slate-300">Temp</p>
                     <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
                       ~{roundedTemp}°C
                     </p>
                   </div>
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-                    <p className="text-base font-medium text-slate-700 dark:text-slate-300">
-                      Wind
-                    </p>
+                    <p className="text-base font-medium text-slate-700 dark:text-slate-300">Wind</p>
                     <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
                       ~{roundedWind} km/h
                     </p>
@@ -442,9 +461,7 @@ export function HeroSection() {
                 )}
               </div>
 
-              <p className="mt-6 text-base text-slate-700 dark:text-slate-300">
-                {t('scrollHint')}
-              </p>
+              <p className="mt-6 text-base text-slate-700 dark:text-slate-300">{t('scrollHint')}</p>
             </GlassCard>
           </div>
         </div>
@@ -460,7 +477,7 @@ export function HeroSection() {
               className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
             >
               {/* Card 1: Live Pollutant Snapshot (Moved out of default view) */}
-              <GlassCard className="border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-lg sm:p-8 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100">
+              <GlassCard className="border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-8">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                     Live Pollutant Snapshot
@@ -495,7 +512,7 @@ export function HeroSection() {
               </GlassCard>
 
               {/* Card 2: Daily Breath Budget */}
-              <GlassCard className="border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-lg sm:p-8 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100">
+              <GlassCard className="border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-8">
                 <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">
                   Daily Breath Budget
                 </h2>
@@ -503,7 +520,7 @@ export function HeroSection() {
               </GlassCard>
 
               {/* Card 3: Atmospheric Telemetry (Rounded Whole Numbers) */}
-              <GlassCard className="border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-lg sm:p-8 md:col-span-2 lg:col-span-1 dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100">
+              <GlassCard className="border border-slate-200/90 bg-slate-50/95 p-6 text-slate-800 shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-8 md:col-span-2 lg:col-span-1">
                 <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">
                   Weather & Air Telemetry
                 </h2>

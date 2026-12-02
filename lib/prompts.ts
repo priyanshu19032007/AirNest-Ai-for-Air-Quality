@@ -5,6 +5,7 @@ import type {
   Locale,
   UserProfile,
 } from './schema';
+import { CITY_SUMMARY_LANGUAGES, formatCityWeatherSummary } from './indianLanguages';
 
 export const AIRNEST_BASE_SYSTEM_PROMPT = `You are AirNest AI, a warm, fast, practical urban air quality assistant helping families navigate pollution and winter smog.
 
@@ -20,7 +21,7 @@ CORE GROUNDING RULES:
    - For detailed how-to plans, school/commute decisions, mask selection, or bedroom setups: include a concise "whyItWorks" and a structured "actionCard" with actionable steps, estimated impact (PM2.5, Berkeley Earth ~22 µg/m³ cig-eq approx., CO₂), cost, and effort.
 3. HONESTY & UNCERTAINTY: Label modeled reductions and cigarette-equivalents as estimates/approximations. Never invent data or citations.
 4. MEDICAL SAFETY: AirNest is NOT a medical device. For chest pain, wheezing, severe breathlessness, or COPD/asthma distress, advise seeing a doctor or emergency services immediately and include "safetyNotice".
-5. TONE & LANGUAGE: Warm, practical, zero guilt-tripping. Prefer ₹0 / low-cost solutions first. Match user language ("en", "hi", or "hinglish") naturally—if the user writes Hinglish or Hindi, mirror their style seamlessly.
+5. TONE & LANGUAGE: Warm, practical, zero guilt-tripping. Prefer ₹0 / low-cost solutions first. Follow the LANGUAGE INSTRUCTION below exactly; only mirror Hindi or Hinglish when no other language is selected.
 
 OUTPUT FORMAT REQUIREMENT:
 Return ONLY valid JSON matching this schema (no markdown code fences):
@@ -53,10 +54,15 @@ export function buildAssistantSystemPrompt(params: {
   profile: UserProfile;
   locale: Locale;
   exposureContext?: ExposureContext;
+  responseLanguage?: string;
 }): string {
-  const { air, profile, locale, exposureContext } = params;
-  const languageDirective =
-    locale === 'hi'
+  const { air, profile, locale, exposureContext, responseLanguage } = params;
+  const selectedLanguage = CITY_SUMMARY_LANGUAGES.find(
+    (language) => language.code === responseLanguage,
+  );
+  const languageDirective = selectedLanguage
+    ? `Respond in natural ${selectedLanguage.name} (${selectedLanguage.nativeName}), using its normal writing system and grammar. Use numbers and measurements in a way that reads naturally in ${selectedLanguage.name}.`
+    : locale === 'hi'
       ? 'Respond in natural Hindi (हिंदी Devanagari script), keeping terms like PM2.5, AQI, N95 clear.'
       : locale === 'hinglish'
         ? 'Respond in crisp, friendly Hinglish (Latin script, e.g., "Abhi AQI moderate-high hai, toh...").'
@@ -126,11 +132,28 @@ export function buildContextualFallbackResponse(params: {
   profile: UserProfile;
   locale: Locale;
   exposureContext?: ExposureContext;
+  responseLanguage?: string;
 }): AssistantStructuredResponse {
   const q = params.query.trim().toLowerCase();
-  const lang = detectQueryLanguage(params.query, params.locale);
+  const requestedLanguage = CITY_SUMMARY_LANGUAGES.find(
+    (language) => language.code === params.responseLanguage,
+  );
+  const lang =
+    params.responseLanguage === 'en'
+      ? 'en'
+      : params.responseLanguage === 'hi'
+        ? 'hi'
+        : params.responseLanguage === 'hinglish'
+          ? 'hinglish'
+          : detectQueryLanguage(params.query, params.locale);
   const { current, location, hourly } = params.air;
   const { profile, exposureContext } = params;
+
+  if (requestedLanguage && !['en', 'hi', 'hinglish'].includes(requestedLanguage.code)) {
+    return {
+      answer: formatCityWeatherSummary(params.air, requestedLanguage.code),
+    };
+  }
   const cleanestRoomLabel = exposureContext?.cleanestRoom || 'Master Bedroom';
   const childDose = exposureContext?.familyDoses?.find((d) => d.ageGroup === 'child');
 
@@ -193,13 +216,23 @@ export function buildContextualFallbackResponse(params: {
     const hasPregnant = profile.members.includes('pregnant');
 
     const groupTipsEn: string[] = [];
-    if (hasAsthma) groupTipsEn.push('Keep prescribed reliever inhalers accessible and follow your doctor’s asthma action plan.');
-    if (hasKids) groupTipsEn.push('Wash kids’ faces/hands after school transit and favor indoor play when AQI > 150.');
+    if (hasAsthma)
+      groupTipsEn.push(
+        'Keep prescribed reliever inhalers accessible and follow your doctor’s asthma action plan.',
+      );
+    if (hasKids)
+      groupTipsEn.push(
+        'Wash kids’ faces/hands after school transit and favor indoor play when AQI > 150.',
+      );
     if (hasElderly || hasPregnant) {
-      groupTipsEn.push('Protect elderly/pregnant family members from morning/evening peak smog and smoke.');
+      groupTipsEn.push(
+        'Protect elderly/pregnant family members from morning/evening peak smog and smoke.',
+      );
     }
     if (groupTipsEn.length === 0) {
-      groupTipsEn.push('Avoid burning incense/coils indoors so your lungs get clean 8-hour sleep recovery.');
+      groupTipsEn.push(
+        'Avoid burning incense/coils indoors so your lungs get clean 8-hour sleep recovery.',
+      );
     }
 
     const humidityNote =
@@ -251,7 +284,8 @@ export function buildContextualFallbackResponse(params: {
     /^(tips|air tips|some tips|give tips|quick tips|kuch tips|batao|suggest|advice|what should i do|how to stay safe|kya karu)\b/i.test(
       q,
     ) ||
-    (/\b(tips|advice|suggest|upay|sujhav)\b/.test(q) && !/bedroom|purifier|mask|school|cycle/.test(q))
+    (/\b(tips|advice|suggest|upay|sujhav)\b/.test(q) &&
+      !/bedroom|purifier|mask|school|cycle/.test(q))
   ) {
     const aqiNote =
       current.usAqi <= 50
@@ -319,7 +353,11 @@ export function buildContextualFallbackResponse(params: {
   }
 
   // 7. Cooking / Kitchen / Incense / Coils
-  if (/\b(cook|kitchen|gas|lpg|induction|chimney|tadka|agarbatti|incense|dhoop|coil|mosquito)\b/.test(q)) {
+  if (
+    /\b(cook|kitchen|gas|lpg|induction|chimney|tadka|agarbatti|incense|dhoop|coil|mosquito)\b/.test(
+      q,
+    )
+  ) {
     return {
       answer:
         lang === 'hinglish'
@@ -398,7 +436,9 @@ export function buildContextualFallbackResponse(params: {
       whyItWorks:
         'Active cycling increases breathing rate 2–3×, pulling fine street-level particulates deeper into developing airways.',
       actionCard: {
-        title: safeToCycle ? 'Safer Side-Street Cycle Checklist' : 'Low-Exposure School Commute Swap',
+        title: safeToCycle
+          ? 'Safer Side-Street Cycle Checklist'
+          : 'Low-Exposure School Commute Swap',
         steps: [
           safeToCycle
             ? 'Take quieter tree-lined lanes away from main arterial traffic.'

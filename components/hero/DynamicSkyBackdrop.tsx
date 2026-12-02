@@ -14,9 +14,10 @@ export function DynamicSkyBackdrop() {
   const hourOffset = useAirStore((s) => s.timeMachineHourOffset);
   const theme = useProfileStore((s) => s.theme);
 
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
   }, []);
@@ -30,7 +31,7 @@ export function DynamicSkyBackdrop() {
         utcOffsetSeconds: snapshot.location.utcOffsetSeconds,
         hourOffset,
         pm25: activePm25,
-        now,
+        now: now ?? new Date(0),
       }),
     [snapshot.location.utcOffsetSeconds, hourOffset, activePm25, now],
   );
@@ -63,10 +64,7 @@ export function DynamicSkyBackdrop() {
     >
       {/* Twinkling Starfield (night / dawn / dusk) */}
       {sky.starOpacity > 0.03 && (
-        <div
-          className="absolute inset-0"
-          style={{ opacity: sky.starOpacity }}
-        >
+        <div className="absolute inset-0" style={{ opacity: sky.starOpacity }}>
           {stars.map((s) => (
             <span
               key={s.id}
@@ -160,7 +158,8 @@ export function DynamicSkyBackdrop() {
           <div
             className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full sm:h-16 sm:w-16"
             style={{
-              background: 'radial-gradient(circle at 35% 35%, #ffffff 0%, #dcebff 60%, #9ab4d6 100%)',
+              background:
+                'radial-gradient(circle at 35% 35%, #ffffff 0%, #dcebff 60%, #9ab4d6 100%)',
               boxShadow: '0 0 36px rgba(210, 230, 255, 0.68)',
             }}
           >
@@ -196,8 +195,7 @@ export function DynamicSkyBackdrop() {
         className="absolute inset-0"
         style={{
           opacity: Number((smogHazeOpacity * 0.55).toFixed(2)),
-          background:
-            'radial-gradient(circle at 28% 35%, var(--aqi-glow), transparent 58%)',
+          background: 'radial-gradient(circle at 28% 35%, var(--aqi-glow), transparent 58%)',
         }}
       />
     </div>

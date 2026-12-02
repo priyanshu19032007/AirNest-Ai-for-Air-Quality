@@ -17,6 +17,7 @@ import {
 import { buildExposureContextPayload } from '@/lib/exposureContext';
 import type { FamilyDoseMember } from '@/lib/doseCalc';
 import { HOME_TEMPLATES } from '@/lib/homeTwin';
+import { formatCityWeatherSummary } from '@/lib/indianLanguages';
 
 describe('prompts and schemas', () => {
   it('validates the Delhi Winter Demo AQI 380 dataset against AirSnapshotSchema', () => {
@@ -34,6 +35,28 @@ describe('prompts and schemas', () => {
     expect(prompt).toContain('380');
     expect(prompt).toContain('Hinglish');
     expect(AIRNEST_BASE_SYSTEM_PROMPT).toContain('NOT a medical device');
+    expect(
+      buildAssistantSystemPrompt({
+        air: demo,
+        profile,
+        locale: 'en',
+        responseLanguage: 'bn',
+      }),
+    ).toContain('Respond in natural Bengali (বাংলা)');
+  });
+
+  it('uses the selected language in the local voice-chat fallback', () => {
+    const demo = getDemoDelhiWinterSnapshot();
+    const profile = UserProfileSchema.parse({});
+    const fallback = buildContextualFallbackResponse({
+      query: 'What is the current AQI?',
+      air: demo,
+      profile,
+      locale: 'en',
+      responseLanguage: 'bn',
+    });
+
+    expect(fallback.answer).toBe(formatCityWeatherSummary(demo, 'bn'));
   });
 
   it('validates all 5 sample conversations and fallback responses against AssistantStructuredResponseSchema', () => {

@@ -51,9 +51,9 @@ const KID_MISSIONS = [
 const DEFAULT_HELPLINES = [
   {
     id: 'cpcb',
-    name: 'Central Pollution Control (Sameer / CPCB)',
+    name: 'CPCB Air Pollution Complaint Helpline',
     phone: '1800-11-0031',
-    category: 'Air Complaints',
+    category: 'Central Pollution Control Board · Air quality complaints',
     isCustom: false,
   },
   {
@@ -96,10 +96,10 @@ export function CommunitySection() {
   const [showCommunityDetails, setShowCommunityDetails] = useState(false);
 
   const leaderboard = [
-    { name: 'Block C-42 (Sharmas)', points: 420, streak: 9 },
+    { name: 'Sharma Family · Block C-42', points: 420, streak: 9 },
     { name: 'Sunrise RWA Wing B', points: 365, streak: 7 },
     { name: `${communityAlias} (You)`, points: cleanAirPoints, streak: streakDays, isYou: true },
-    { name: 'Oakwood Eco Club', points: 115, streak: 3 },
+    { name: 'Iyer Family', points: 115, streak: 3 },
   ].sort((a, b) => b.points - a.points);
 
   const badges = [
@@ -162,9 +162,7 @@ export function CommunitySection() {
             <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">
               {t('title')}
             </h2>
-            <p className="mt-2 max-w-2xl text-base text-[var(--text-secondary)]">
-              {t('subtitle')}
-            </p>
+            <p className="mt-2 max-w-2xl text-base text-[var(--text-secondary)]">{t('subtitle')}</p>
           </div>
 
           {/* Large Accessible Kid Air Hero Switch (Desktop & Mobile) */}
@@ -201,7 +199,10 @@ export function CommunitySection() {
               <div className="flex items-center gap-2.5">
                 <Users className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />
                 <h3 className="text-xl font-semibold text-slate-900 dark:text-white">
-                  Group: <span className="text-teal-700 dark:text-[var(--aqi-accent)]">{communityGroupCode}</span>
+                  Group:{' '}
+                  <span className="text-teal-700 dark:text-[var(--aqi-accent)]">
+                    {communityGroupCode}
+                  </span>
                 </h3>
               </div>
 
@@ -211,7 +212,8 @@ export function CommunitySection() {
             </div>
 
             <h4 className="mb-3 flex items-center gap-2 text-base font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
-              <Trophy className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" /> Weekly Standings
+              <Trophy className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" /> Weekly
+              Standings
             </h4>
             <div className="space-y-2.5">
               {leaderboard.map((row, idx) => (
@@ -240,8 +242,16 @@ export function CommunitySection() {
               onClick={() => setShowCommunityDetails((v) => !v)}
               className="mt-5 flex min-h-[48px] w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
-              <span>{showCommunityDetails ? 'Hide Code Editor & Badges' : 'Edit Group Code & View Badges'}</span>
-              {showCommunityDetails ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+              <span>
+                {showCommunityDetails
+                  ? 'Hide Code Editor & Badges'
+                  : 'Edit Group Code & View Badges'}
+              </span>
+              {showCommunityDetails ? (
+                <ChevronUp className="h-5 w-5" />
+              ) : (
+                <ChevronDown className="h-5 w-5" />
+              )}
             </button>
 
             {showCommunityDetails && (
@@ -372,9 +382,18 @@ export function CommunitySection() {
                         <p className="text-sm text-slate-700 dark:text-slate-300">{h.category}</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-[var(--aqi-badge-bg)] px-3.5 py-1.5 text-base font-semibold text-[var(--aqi-badge-text)]">
-                          {h.phone}
-                        </span>
+                        {h.id === 'cpcb' ? (
+                          <a
+                            href="tel:1800110031"
+                            className="rounded-full bg-[var(--aqi-badge-bg)] px-3.5 py-1.5 text-base font-semibold text-[var(--aqi-badge-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                          >
+                            {h.phone}
+                          </a>
+                        ) : (
+                          <span className="rounded-full bg-[var(--aqi-badge-bg)] px-3.5 py-1.5 text-base font-semibold text-[var(--aqi-badge-text)]">
+                            {h.phone}
+                          </span>
+                        )}
                         {h.isCustom && (
                           <button
                             type="button"

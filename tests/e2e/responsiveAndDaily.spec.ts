@@ -10,11 +10,168 @@ const REQUIRED_WIDTHS = [
   { width: 3840, height: 2160, label: 'tv-4k-3840' },
 ] as const;
 
+const TTS_LANGUAGES = [
+  ['en', 'English'],
+  ['as', 'Assamese'],
+  ['bn', 'Bengali'],
+  ['brx', 'Bodo'],
+  ['doi', 'Dogri'],
+  ['gu', 'Gujarati'],
+  ['hi', 'Hindi'],
+  ['kn', 'Kannada'],
+  ['ks', 'Kashmiri'],
+  ['kok', 'Konkani'],
+  ['mai', 'Maithili'],
+  ['ml', 'Malayalam'],
+  ['mni', 'Manipuri'],
+  ['mr', 'Marathi'],
+  ['ne', 'Nepali'],
+  ['or', 'Odia'],
+  ['pa', 'Punjabi'],
+  ['sa', 'Sanskrit'],
+  ['sat', 'Santali'],
+  ['sd', 'Sindhi'],
+  ['ta', 'Tamil'],
+  ['te', 'Telugu'],
+  ['ur', 'Urdu'],
+] as const;
+
 test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('airnest_onboarded', 'true');
     });
+  });
+
+  test('hero clock hydrates without server/client time mismatches', async ({ page }) => {
+    const hydrationErrors: string[] = [];
+    page.on('console', (message) => {
+      if (
+        message.type() === 'error' &&
+        /hydration|did not match|server-rendered HTML/i.test(message.text())
+      ) {
+        hydrationErrors.push(message.text());
+      }
+    });
+    page.on('pageerror', (error) => {
+      if (/hydration|did not match|server-rendered HTML/i.test(error.message)) {
+        hydrationErrors.push(error.message);
+      }
+    });
+    const clientTime = new Date();
+    clientTime.setMinutes((clientTime.getMinutes() + 1) % 60, 0, 0);
+    await page.clock.install({ time: clientTime });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+    await expect(
+      page
+        .locator('#hero')
+        .getByText(/• \d{2}:\d{2}/)
+        .first(),
+    ).toBeVisible();
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test('city summary exposes TTS voices for all Indian languages and English', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+    await page.waitForTimeout(1500);
+    const languageSelect = page
+      .getByRole('combobox', {
+        name: 'Select an Indian language for the city summary and voice input',
+      })
+      .first();
+    const voiceSelect = page.getByRole('combobox', { name: 'Select speech voice' }).first();
+    await expect(
+      page.getByRole('button', { name: 'Read city update aloud in English' }).first(),
+    ).toBeEnabled();
+
+    for (const [code, language] of TTS_LANGUAGES) {
+      await languageSelect.selectOption(code);
+      await expect(languageSelect).toHaveValue(code);
+      await expect(voiceSelect).toBeEnabled();
+      await expect(voiceSelect.locator('option', { hasText: 'Not available' })).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: `Read city update aloud in ${language}` }).first(),
+      ).toBeEnabled();
+    }
+
+    await expect(
+      page.getByText('TTS is available for all 22 scheduled Indian languages and English.').first(),
+    ).toBeVisible();
+  });
+
+  test('scheduled browser alerts fire once after permission is granted', async ({ page }) => {
+    await page.addInitScript(() => {
+      const notificationLog: { title: string; body: string }[] = [];
+      (
+        window as Window & {
+          __airnestNotificationLog?: { title: string; body: string }[];
+        }
+      ).__airnestNotificationLog = notificationLog;
+
+      class MockNotification {
+        static permission: NotificationPermission = 'granted';
+
+        constructor(title: string, options?: NotificationOptions) {
+          notificationLog.push({ title, body: options?.body ?? '' });
+        }
+      }
+
+      Object.defineProperty(window, 'Notification', {
+        configurable: true,
+        value: MockNotification,
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+    const timeInput = page.getByLabel('Daily morning alert notification time');
+    const notifyButton = page.getByRole('button', { name: 'Notify Me' });
+    await expect(notifyButton).toBeVisible();
+
+    const now = new Date();
+    const scheduledTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    await timeInput.fill(scheduledTime);
+    await notifyButton.click();
+    await expect(page.getByText(`Alert sent for ${scheduledTime}.`)).toBeVisible();
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as Window & { __airnestNotificationLog?: unknown[] }).__airnestNotificationLog
+              ?.length ?? 0,
+        ),
+      )
+      .toBe(1);
+  });
+
+  test('clean-air plan saves locally and confirms the update', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const onboarding = page.locator('#family-risk');
+    await onboarding.scrollIntoViewIfNeeded();
+
+    for (let step = 0; step < 3; step += 1) {
+      await onboarding.getByRole('button', { name: 'Next Step' }).click();
+    }
+
+    await onboarding.getByRole('button', { name: 'Save and Update Plan' }).click();
+    await expect(onboarding.getByRole('status')).toContainText(
+      'Your clean-air plan has been saved on this device.',
+    );
+    const planSaved = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('airnest-profile-v1') ?? '{}').state;
+      return state?.profile?.onboardingComplete === true;
+    });
+    expect(planSaved).toBe(true);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#family-risk')).toContainText('Plan personalized');
   });
 
   for (const vp of REQUIRED_WIDTHS) {
@@ -29,7 +186,9 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
       const layoutMetrics = await page.evaluate(() => {
         const doc = document.documentElement;
         const header = document.querySelector('header');
-        const settingsBtn = document.querySelector('button[aria-label="Accessibility preferences"]');
+        const settingsBtn = document.querySelector(
+          'button[aria-label="Accessibility preferences"]',
+        );
         const mainContainer = document.querySelector('#daily-toolkit > div');
         const computedFontPx = parseFloat(getComputedStyle(doc).fontSize);
         return {
@@ -108,25 +267,6 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   });
 
   test('D1-D7 DONE WHEN end-to-end verification', async ({ page }) => {
-    // Mock speechSynthesis with an English voice only so we verify both Play brief (en)
-    // and graceful hiding + text display when Marathi voice is missing
-    await page.addInitScript(() => {
-      const voices = [{ lang: 'en-US', name: 'Mock English' }];
-      Object.defineProperty(window, 'speechSynthesis', {
-        configurable: true,
-        value: {
-          paused: false,
-          getVoices: () => voices,
-          speak: () => undefined,
-          cancel: () => undefined,
-          pause: () => undefined,
-          resume: () => undefined,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-        },
-      });
-    });
-
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
@@ -148,17 +288,35 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await expect(firstCheckbox).toHaveAttribute('aria-checked', 'true');
     await expect(toolkit.getByTestId('d2-streak-badge')).toContainText('1d');
 
-    // D3: Play brief shows for English voice, hides & shows fallback notice + text for missing Marathi
+    // D3: The configured local TTS voices are available for English and Marathi.
     await expect(toolkit.getByTestId('d3-play-brief')).toBeVisible();
     await toolkit.getByRole('button', { name: 'मराठी' }).click();
-    await expect(toolkit.getByTestId('d3-play-brief')).toHaveCount(0);
-    await expect(toolkit.getByTestId('d3-voice-missing-fallback')).toBeVisible();
+    await expect(toolkit.getByTestId('d3-play-brief')).toBeVisible();
+    await expect(toolkit.getByTestId('d3-voice-missing-fallback')).toHaveCount(0);
     await expect(toolkit.getByTestId('d3-voice-text')).toBeVisible();
 
     // D4: Sample .ics flags at least one clash
     await toolkit.getByTestId('d4-load-sample-ics').click();
     await expect(toolkit.getByTestId('d4-clash-list')).toBeVisible();
-    await expect(toolkit.getByTestId('d4-clash-list')).toContainText('Kids Outdoor Sports Practice');
+    await expect(toolkit.getByTestId('d4-clash-list')).toContainText(
+      'Kids Outdoor Sports Practice',
+    );
+    await toolkit.getByLabel('Upload iCalendar .ics file').setInputFiles({
+      name: 'not-a-calendar.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not a calendar'),
+    });
+    await expect(toolkit.getByRole('alert')).toContainText('.ics file extension');
+    await toolkit.getByRole('button', { name: "Don't have an .ics file? Check one time" }).click();
+    const manualForm = toolkit.getByTestId('d4-manual-check-form');
+    const manualDateTime = await page.evaluate(() => {
+      const date = new Date(Date.now() + 4 * 60 * 60_000);
+      const pad = (part: number) => String(part).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    });
+    await manualForm.locator('input[type="datetime-local"]').fill(manualDateTime);
+    await manualForm.getByRole('button', { name: 'Check time' }).click();
+    await expect(toolkit.getByText('Manual time check: Outdoor activity')).toBeVisible();
 
     // D5: School / Society letter renders city/AQI and switches cleanly to Hindi
     await toolkit.getByRole('button', { name: 'हिंदी (Hindi)' }).click();
@@ -174,8 +332,10 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     const diyCard = diyInput.locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
     await expect(diyCard).toContainText('Best value for my budget');
 
-    // D7: Helplines ships empty, adds user entry, and persists across reload
-    await expect(toolkit.getByText(/No saved numbers or links yet/i)).toBeVisible();
+    // D7: Show local-use guidance, add a user entry, and persist it across reload
+    await expect(
+      toolkit.getByText(/Save a local ward, school, or family contact here/i),
+    ).toBeVisible();
     await toolkit.getByLabel('Helpline or office name').fill('Ward Clean Air Desk');
     await toolkit.getByLabel('Phone number or portal URL').fill('https://example.org/air');
     await toolkit.getByRole('button', { name: 'Add Helpline or Link' }).click();

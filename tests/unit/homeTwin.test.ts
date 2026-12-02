@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { HOME_TEMPLATES, simulateHomeTwin, stepRoomMassBalance } from '@/lib/homeTwin';
-import { analyzeCalendarClashes, buildSampleFamilyIcs } from '@/lib/icsShield';
+import {
+  analyzeCalendarClashes,
+  buildManualEventIcs,
+  buildSampleFamilyIcs,
+  parseIcsCalendarOnDevice,
+} from '@/lib/icsShield';
 import {
   aggregateKAnonymousCells,
   buildCivicActionLetter,
@@ -50,6 +55,17 @@ describe('homeTwin physics & signature features', () => {
     expect(report.totalScannedEvents).toBeGreaterThanOrEqual(2);
     expect(report.clashes.length).toBeGreaterThan(0);
     expect(report.whatsappDraft).toContain('New Delhi');
+  });
+
+  it('creates a valid single-event calendar for manual time checks', () => {
+    const start = new Date(Date.now() + 2 * 60 * 60_000);
+    const expectedStart = new Date(start);
+    expectedStart.setUTCMilliseconds(0);
+    const ics = buildManualEventIcs('Outdoor, school; walk', start);
+    const [event] = parseIcsCalendarOnDevice(ics);
+
+    expect(event.summary).toBe('Outdoor, school; walk');
+    expect(event.startIso).toBe(expectedStart.toISOString());
   });
 
   it('enforces 500m grid blurring and k-anonymity >= 3 reports in Mohalla Mesh', () => {

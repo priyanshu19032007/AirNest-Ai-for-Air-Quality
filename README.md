@@ -53,21 +53,33 @@ flowchart LR
 ### Option A: Node.js (`npm run dev`)
 
 1. **Install dependencies:**
+
    ```bash
    npm install
    ```
 
 2. **Configure API key (optional — offline engine works without it):**
+
    ```bash
    cp .env.example .env.local
    # Add GEMINI_API_KEY=your_google_ai_studio_key inside .env.local (never commit .env.local)
    ```
 
 3. **Start the development server:**
+
    ```bash
    npm run dev
    ```
+
    Open [http://localhost:3000](http://localhost:3000).
+
+### Local language speech (optional)
+
+Start the speech service in another terminal with
+`.\.venv\Scripts\python.exe -m uvicorn tts:app --host 0.0.0.0 --port 8000`. Local development
+uses `http://localhost:8000/tts` by default. For a deployed site, set
+`NEXT_PUBLIC_TTS_API_URL` to a public, reachable speech-service endpoint; a visitor's computer
+cannot use your local TTS server.
 
 ### Option B: Docker (`docker compose`)
 

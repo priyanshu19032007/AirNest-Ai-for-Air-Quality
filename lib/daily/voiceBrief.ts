@@ -4,29 +4,6 @@ import type { AirSnapshot, UserProfile } from '@/lib/schema';
 
 export type VoiceBriefLang = 'hi' | 'mr' | 'en';
 
-export const VOICE_LANG_TAGS: Record<VoiceBriefLang, string> = {
-  hi: 'hi-IN',
-  mr: 'mr-IN',
-  en: 'en-IN',
-};
-
-export function findMatchingSpeechVoice(
-  voices: SpeechSynthesisVoice[],
-  lang: VoiceBriefLang,
-): SpeechSynthesisVoice | null {
-  if (!Array.isArray(voices) || voices.length === 0) return null;
-  const preferredTag = VOICE_LANG_TAGS[lang].toLowerCase();
-  const prefix = `${lang.toLowerCase()}-`;
-
-  const exact = voices.find((v) => v.lang.toLowerCase() === preferredTag);
-  if (exact) return exact;
-
-  const prefixMatch = voices.find(
-    (v) => v.lang.toLowerCase().startsWith(prefix) || v.lang.toLowerCase() === lang,
-  );
-  return prefixMatch ?? null;
-}
-
 function capWordsForShortBrief(text: string): string {
   const words = text.trim().split(/\s+/);
   if (words.length <= VOICE_BRIEF_LIMITS.MAX_WORDS) return text.trim();
@@ -64,9 +41,7 @@ export function buildVoiceBriefScript(
           ? 'बच्चों का बाहर खेलना कम रखें।'
           : 'बच्चे बाहर खेल सकते हैं।';
     const maskHi =
-      usAqi >= AQI_THRESHOLDS.MASK_REQUIRED
-        ? 'बाहर N95 मास्क पहनें।'
-        : 'संवेदनशील लोग मास्क रखें।';
+      usAqi >= AQI_THRESHOLDS.MASK_REQUIRED ? 'बाहर N95 मास्क पहनें।' : 'संवेदनशील लोग मास्क रखें।';
     return capWordsForShortBrief(
       `${city} में AQI ${usAqi} है। ${kidsHi} सबसे साफ समय ${bestWindow.label} है। ${maskHi}`,
     );

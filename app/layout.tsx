@@ -5,7 +5,7 @@ import { Providers } from '@/components/Providers';
 export const metadata: Metadata = {
   title: 'AirNest — GenAI Urban Air Quality Assistant',
   description:
-    'Protect your family from severe winter smog and urban air pollution with personalized routines, indoor lab hacks, and measurable health + CO₂ impact.',
+    'Get clear air-quality updates, practical advice, and daily steps to help protect your family from polluted air.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

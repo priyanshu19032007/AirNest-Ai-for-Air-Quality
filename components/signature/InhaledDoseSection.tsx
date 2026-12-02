@@ -57,7 +57,12 @@ export function InhaledDoseSection() {
   });
 
   const maxDose = Math.max(100, ...breakdowns.map((b) => b.totalDoseUg));
-  const playWindow = findLowestDosePlayWindow(snapshot.hourly, 'child', 'playing');
+  const playWindow = findLowestDosePlayWindow(
+    snapshot.hourly,
+    'child',
+    'playing',
+    snapshot.location.utcOffsetSeconds,
+  );
 
   // Actionable headline rounded to whole numbers (no false micro-decimals)
   const sortedByPerKg = [...breakdowns].sort((a, b) => b.dosePerKg - a.dosePerKg);
@@ -112,7 +117,10 @@ export function InhaledDoseSection() {
 
         {/* Actionable Summary Row */}
         <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
-          <GlassCard variant="elevated" className={`${cardSurface} flex items-start gap-4 p-6 sm:p-8 lg:col-span-7`}>
+          <GlassCard
+            variant="elevated"
+            className={`${cardSurface} flex items-start gap-4 p-6 sm:p-8 lg:col-span-7`}
+          >
             <Activity className="mt-1 h-6 w-6 shrink-0 text-teal-700 dark:text-[var(--aqi-accent)]" />
             <div>
               <p className="text-base font-semibold uppercase tracking-wide text-teal-800 dark:text-[var(--aqi-accent)]">
@@ -125,7 +133,9 @@ export function InhaledDoseSection() {
           </GlassCard>
 
           {playWindow && (
-            <GlassCard className={`${cardSurface} flex items-start justify-between gap-4 p-6 sm:p-8 lg:col-span-5`}>
+            <GlassCard
+              className={`${cardSurface} flex items-start justify-between gap-4 p-6 sm:p-8 lg:col-span-5`}
+            >
               <div className="flex items-start gap-3">
                 <Clock className="mt-1 h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-300" />
                 <div>
@@ -168,7 +178,11 @@ export function InhaledDoseSection() {
               b.status === 'Safe' ? '#10b981' : b.status === 'Elevated' ? '#f59e0b' : '#ef4444';
 
             return (
-              <GlassCard key={member.id} variant="elevated" className={`${cardSurface} flex flex-col justify-between p-6 sm:p-8`}>
+              <GlassCard
+                key={member.id}
+                variant="elevated"
+                className={`${cardSurface} flex flex-col justify-between p-6 sm:p-8`}
+              >
                 <div>
                   <div className="mb-4 flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
@@ -207,7 +221,11 @@ export function InhaledDoseSection() {
                   {/* Visual Ring + Action Summary */}
                   <div className="my-4 flex items-center gap-5">
                     <div className="relative h-24 w-24 shrink-0">
-                      <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 96 96"
+                        className="h-full w-full -rotate-90"
+                        aria-hidden="true"
+                      >
                         <circle
                           cx="48"
                           cy="48"
@@ -299,7 +317,9 @@ export function InhaledDoseSection() {
                           value={member.outdoorActivity}
                           aria-label={`Outdoor activity for ${member.name}`}
                           onChange={(e) =>
-                            updateMember(member.id, { outdoorActivity: e.target.value as DoseActivity })
+                            updateMember(member.id, {
+                              outdoorActivity: e.target.value as DoseActivity,
+                            })
                           }
                           className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                         >
@@ -343,7 +363,9 @@ export function InhaledDoseSection() {
 
                       {member.maskType === 'n95' && (
                         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
-                          <span className="text-base text-slate-700 dark:text-slate-300">Fit seal:</span>
+                          <span className="text-base text-slate-700 dark:text-slate-300">
+                            Fit seal:
+                          </span>
                           <div className="flex gap-1.5">
                             {(['loose', 'standard', 'snug'] as MaskFitQuality[]).map((fq) => (
                               <button
@@ -379,7 +401,9 @@ export function InhaledDoseSection() {
             onClick={() => setShowFullBreakdown((v) => !v)}
             className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-slate-300 bg-slate-50 px-6 py-3 text-base font-semibold text-slate-800 shadow-sm transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
-            <span>{showFullBreakdown ? 'Hide Details & Controls' : 'Show Details & Customize'}</span>
+            <span>
+              {showFullBreakdown ? 'Hide Details & Controls' : 'Show Details & Customize'}
+            </span>
             {showFullBreakdown ? (
               <ChevronUp className="h-5 w-5" />
             ) : (

@@ -179,6 +179,7 @@ export const AssistantRequestSchema = z.object({
   locale: LocaleSchema.default('en'),
   exposureContext: ExposureContextSchema,
   preferredProvider: AssistantProviderSchema.optional(),
+  responseLanguage: z.string().max(12).optional(),
 });
 export type AssistantRequest = z.infer<typeof AssistantRequestSchema>;
 

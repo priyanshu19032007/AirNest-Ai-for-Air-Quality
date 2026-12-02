@@ -1,4 +1,5 @@
 import type { HourlyForecastPoint } from './schema';
+import { formatCityTime, getCityHour } from './skyTime';
 
 export type DoseAgeGroup = 'child' | 'adult' | 'elderly';
 export type DoseActivity = 'sleeping' | 'sitting' | 'walking' | 'cycling' | 'playing';
@@ -106,14 +107,7 @@ export function calculateActivityDoseUg(params: {
   maskType?: MaskType;
   maskFit?: MaskFitQuality;
 }): number {
-  const {
-    pm25UgM3,
-    ageGroup,
-    activity,
-    hours,
-    maskType = 'none',
-    maskFit = 'standard',
-  } = params;
+  const { pm25UgM3, ageGroup, activity, hours, maskType = 'none', maskFit = 'standard' } = params;
 
   const rate = BREATHING_RATES_M3_PER_HR[ageGroup][activity];
   const { transmission } = getMaskTransmissionFactor(maskType, maskFit);
@@ -183,8 +177,16 @@ export function calculateMemberDailyDose(params: {
   const dosePerKg = Math.round((totalDoseUg / Math.max(8, member.weightKg)) * 100) / 100;
 
   // WHO 24h benchmark (15 µg/m³ across rest/light daily rate)
-  const whoReferenceDoseUg = Math.round(15 * (sleepHours * BREATHING_RATES_M3_PER_HR[member.ageGroup].sleeping + (awakeIndoorHours + member.outdoorHours) * BREATHING_RATES_M3_PER_HR[member.ageGroup].sitting) * 10) / 10;
-  const ratioToWho = whoReferenceDoseUg > 0 ? Math.round((totalDoseUg / whoReferenceDoseUg) * 10) / 10 : 1;
+  const whoReferenceDoseUg =
+    Math.round(
+      15 *
+        (sleepHours * BREATHING_RATES_M3_PER_HR[member.ageGroup].sleeping +
+          (awakeIndoorHours + member.outdoorHours) *
+            BREATHING_RATES_M3_PER_HR[member.ageGroup].sitting) *
+        10,
+    ) / 10;
+  const ratioToWho =
+    whoReferenceDoseUg > 0 ? Math.round((totalDoseUg / whoReferenceDoseUg) * 10) / 10 : 1;
   const status: MemberDoseBreakdown['status'] =
     ratioToWho <= 1.2 ? 'Safe' : ratioToWho <= 2.4 ? 'Elevated' : 'High';
 
@@ -204,9 +206,7 @@ export function calculateMemberDailyDose(params: {
   };
 }
 
-export function buildDoseComparisonSentence(
-  breakdowns: MemberDoseBreakdown[],
-): string {
+export function buildDoseComparisonSentence(breakdowns: MemberDoseBreakdown[]): string {
   const child = breakdowns.find((b) => b.member.ageGroup === 'child');
   const adult = breakdowns.find((b) => b.member.ageGroup === 'adult');
 
@@ -254,14 +254,15 @@ export function findLowestDosePlayWindow(
   hourly: HourlyForecastPoint[],
   ageGroup: DoseAgeGroup = 'child',
   activity: DoseActivity = 'playing',
+  utcOffsetSeconds = 0,
 ): PlayWindowSuggestion | null {
   const slice = hourly.slice(0, 24);
   if (slice.length === 0) return null;
 
   // Prefer daytime playable hours (06:00 to 20:00) when available
   const daytime = slice.filter((h) => {
-    const hr = new Date(h.time).getHours();
-    return hr >= 6 && hr <= 20;
+    const hour = getCityHour(h.time, utcOffsetSeconds);
+    return hour !== null && hour >= 6 && hour <= 20;
   });
   const candidates = daytime.length >= 3 ? daytime : slice;
 
@@ -281,11 +282,9 @@ export function findLowestDosePlayWindow(
     activity,
     hours: 1,
   });
-  const savingsPct =
-    worstDose > 0 ? Math.round(((worstDose - bestDose) / worstDose) * 100) : 0;
+  const savingsPct = worstDose > 0 ? Math.round(((worstDose - bestDose) / worstDose) * 100) : 0;
 
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const fmt = (iso: string) => formatCityTime(iso, utcOffsetSeconds);
 
   return {
     bestHourIso: best.time,

@@ -36,12 +36,40 @@ export function HelplinesCard() {
           </span>
           <div>
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              My Helplines &amp; Reporting
+              Helplines and reporting
             </h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              Ships empty — save your trusted ward, school, or family contacts
-            </p>
+            <ol className="mt-1 list-inside list-decimal space-y-1 text-xs text-[var(--text-muted)]">
+              <li>Breathing emergency: call 112 or 108.</li>
+              <li>Air pollution complaint: call the CPCB helpline below.</li>
+              <li>Open burning or waste: contact your ward or municipal office.</li>
+            </ol>
           </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <a
+            href="tel:1800110031"
+            className="border-[var(--aqi-accent)]/40 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border bg-[var(--aqi-badge-bg)] px-3 text-center text-sm font-semibold text-[var(--aqi-badge-text)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:col-span-2"
+          >
+            <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              CPCB Air Pollution Complaint Helpline · <strong>1800-11-0031</strong>
+            </span>
+          </a>
+          <a
+            href="tel:112"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 text-center text-sm font-semibold text-[var(--text-primary)] hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+          >
+            <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Call emergency · 112
+          </a>
+          <a
+            href="tel:108"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 text-center text-sm font-semibold text-[var(--text-primary)] hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+          >
+            <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Call ambulance · 108
+          </a>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-2">
@@ -81,8 +109,8 @@ export function HelplinesCard() {
 
         {helplines.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/20 bg-black/10 p-4 text-center text-xs text-[var(--text-secondary)]">
-            No saved numbers or links yet. Add contacts verified by you above — stored only on this
-            device.
+            Save a local ward, school, or family contact here. Check that the details are correct
+            before calling.
           </div>
         ) : (
           <ul className="max-h-52 space-y-2 overflow-y-auto pr-1" aria-label="Saved helplines">
@@ -112,7 +140,9 @@ export function HelplinesCard() {
                         <span className="truncate">{entry.contact}</span>
                       </a>
                     ) : (
-                      <p className="truncate text-xs text-[var(--text-secondary)]">{entry.contact}</p>
+                      <p className="truncate text-xs text-[var(--text-secondary)]">
+                        {entry.contact}
+                      </p>
                     )}
                   </div>
 

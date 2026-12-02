@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -10,7 +10,8 @@ import {
   Copy,
   Upload,
 } from 'lucide-react';
-import { analyzeCalendarClashes, buildSampleFamilyIcs } from '@/lib/icsShield';
+import { analyzeCalendarClashes, buildManualEventIcs, buildSampleFamilyIcs } from '@/lib/icsShield';
+import { formatCityTime } from '@/lib/skyTime';
 import { useAirStore } from '@/store/useAir';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { MagneticButton } from '@/components/ui/MagneticButton';
@@ -18,22 +19,78 @@ import { ExplainWhyPopover } from '@/components/ui/ExplainWhyPopover';
 
 export function CalendarShieldSection() {
   const snapshot = useAirStore((s) => s.snapshot);
-  const [icsText, setIcsText] = useState<string>(() => buildSampleFamilyIcs());
+  const [icsText, setIcsText] = useState<string>('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR');
   const [fileName, setFileName] = useState<string>('Sample Family Calendar (.ics)');
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [notifyToast, setNotifyToast] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [manualCheckOpen, setManualCheckOpen] = useState(false);
+  const [manualEventTitle, setManualEventTitle] = useState('Outdoor activity');
+  const [manualEventTime, setManualEventTime] = useState('');
 
   const report = useMemo(
-    () => analyzeCalendarClashes(icsText, snapshot.hourly, snapshot.location.name),
-    [icsText, snapshot.hourly, snapshot.location.name],
+    () =>
+      analyzeCalendarClashes(
+        icsText,
+        snapshot.hourly,
+        snapshot.location.name,
+        snapshot.location.utcOffsetSeconds,
+      ),
+    [icsText, snapshot.hourly, snapshot.location.name, snapshot.location.utcOffsetSeconds],
   );
+
+  useEffect(() => {
+    setIcsText(buildSampleFamilyIcs());
+  }, []);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setIcsText(text);
-    setFileName(file.name);
+    e.currentTarget.value = '';
+    setUploadError(null);
+    if (!/\.(ics|ical)$/i.test(file.name)) {
+      setUploadError('Choose a calendar export with the .ics or .ical file extension.');
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        setUploadError('This calendar file is empty. Export it again and choose the new file.');
+        return;
+      }
+      analyzeCalendarClashes(
+        text,
+        snapshot.hourly,
+        snapshot.location.name,
+        snapshot.location.utcOffsetSeconds,
+      );
+      setIcsText(text);
+      setFileName(file.name);
+    } catch {
+      setUploadError('Could not read this calendar. Export a valid .ics file and try again.');
+    }
+  };
+
+  const handleManualCheck = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const start = new Date(manualEventTime);
+    const title = manualEventTitle.trim();
+    const now = Date.now();
+
+    if (!title || !manualEventTime || Number.isNaN(start.getTime())) {
+      setUploadError('Enter an event name and date and time.');
+      return;
+    }
+    if (start.getTime() < now || start.getTime() > now + 48 * 60 * 60_000) {
+      setUploadError('Choose a future time within the next 48 hours.');
+      return;
+    }
+
+    setIcsText(buildManualEventIcs(title, start));
+    setFileName(`Manual time check: ${title}`);
+    setUploadError(null);
+    setManualCheckOpen(false);
   };
 
   const handleCopyWhatsapp = async () => {
@@ -83,8 +140,15 @@ export function CalendarShieldSection() {
               Calendar Auto-Shield
             </h2>
             <p className="mt-2 max-w-2xl text-base text-[var(--text-secondary)]">
-              Import an <code>.ics</code> file privately on your device to spot high-smog clashes.
+              Export an <code>.ics</code> calendar file to check your next 48 hours. It stays on
+              this device. No file? Use the manual time check in the Daily Air Toolkit.
             </p>
+            <a
+              href="#daily-toolkit"
+              className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--aqi-accent)] underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+            >
+              Open the manual time check
+            </a>
           </div>
 
           <ExplainWhyPopover
@@ -112,7 +176,8 @@ export function CalendarShieldSection() {
                   <input
                     type="file"
                     accept=".ics,.ical,text/calendar"
-                    onChange={handleFileUpload}
+                    aria-label="Upload calendar .ics file"
+                    onChange={(event) => void handleFileUpload(event)}
                     className="sr-only"
                   />
                 </label>
@@ -128,6 +193,65 @@ export function CalendarShieldSection() {
                   Load Sample 48h
                 </button>
               </div>
+            </div>
+
+            <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
+              In your calendar app, choose Export or Save as iCalendar. If it downloads a ZIP file,
+              unzip it and select the <code>.ics</code> file.
+            </p>
+
+            {uploadError && (
+              <p
+                role="alert"
+                className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-200"
+              >
+                {uploadError}
+              </p>
+            )}
+
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={() => setManualCheckOpen((open) => !open)}
+                aria-expanded={manualCheckOpen}
+                className="min-h-[44px] text-sm font-semibold text-teal-800 underline decoration-dotted underline-offset-4 dark:text-[var(--aqi-accent)]"
+              >
+                {manualCheckOpen ? 'Close manual check' : "Don't have a file? Check one time"}
+              </button>
+              {manualCheckOpen && (
+                <form
+                  onSubmit={handleManualCheck}
+                  className="mt-2 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 sm:grid-cols-[1fr_1fr_auto]"
+                >
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    Event name
+                    <input
+                      type="text"
+                      value={manualEventTitle}
+                      onChange={(event) => setManualEventTitle(event.target.value)}
+                      required
+                      maxLength={100}
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-600"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    Event date and time (your device&apos;s local time)
+                    <input
+                      type="datetime-local"
+                      value={manualEventTime}
+                      onChange={(event) => setManualEventTime(event.target.value)}
+                      required
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-600"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="min-h-[44px] self-end rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
+                  >
+                    Check time
+                  </button>
+                </form>
+              )}
             </div>
 
             {report.clashes.length === 0 ? (
@@ -155,7 +279,7 @@ export function CalendarShieldSection() {
                     </div>
 
                     <p className="mt-1.5 text-base text-slate-700 dark:text-slate-300">
-                      {new Date(c.event.startIso).toLocaleString([], {
+                      {formatCityTime(c.event.startIso, snapshot.location.utcOffsetSeconds, {
                         weekday: 'short',
                         hour: 'numeric',
                         minute: '2-digit',

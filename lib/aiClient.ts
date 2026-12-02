@@ -22,10 +22,7 @@ export function extractLiveAnswerPreview(rawStream: string): string {
   if (!trimmed.startsWith('{')) return trimmed;
   const match = trimmed.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/);
   if (!match) return '';
-  return match[1]
-    .replace(/\\n/g, '\n')
-    .replace(/\\"/g, '"')
-    .replace(/\\\\/g, '\\');
+  return match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
 }
 
 export async function fetchAiEngineStatus(): Promise<AiEngineStatus> {
@@ -59,6 +56,7 @@ export async function streamAssistantReply(params: {
   profile: UserProfile;
   air: AirSnapshot;
   locale: Locale;
+  responseLanguage?: string;
   exposureContext?: ExposureContext;
   preferredProvider?: AssistantProvider;
   onDelta?: (partialAnswer: string) => void;
@@ -71,6 +69,7 @@ export async function streamAssistantReply(params: {
       profile: params.profile,
       air: params.air,
       locale: params.locale,
+      responseLanguage: params.responseLanguage,
       exposureContext: params.exposureContext,
       preferredProvider: params.preferredProvider ?? 'auto',
     }),

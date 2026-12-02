@@ -1,5 +1,6 @@
 import ICAL from 'ical.js';
 import type { HourlyForecastPoint } from './schema';
+import { formatCityTime, getCityHour, getCityLocalDate } from './skyTime';
 
 export interface ParsedCalendarEvent {
   id: string;
@@ -33,7 +34,37 @@ const OUTDOOR_KEYWORDS =
 
 function formatIcsDateTime(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+}
+
+export function buildManualEventIcs(summary: string, start: Date, durationMinutes = 60): string {
+  const cleanSummary = summary.trim();
+  if (
+    !cleanSummary ||
+    Number.isNaN(start.getTime()) ||
+    !Number.isFinite(durationMinutes) ||
+    durationMinutes <= 0
+  ) {
+    throw new RangeError('A summary, valid start time, and positive duration are required.');
+  }
+
+  const escapeIcsText = (value: string) =>
+    value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  const end = new Date(start.getTime() + durationMinutes * 60_000);
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//AirNest//ManualTimeCheck//EN',
+    'BEGIN:VEVENT',
+    `UID:airnest-manual-${start.getTime()}@local`,
+    `DTSTAMP:${formatIcsDateTime(new Date())}`,
+    `DTSTART:${formatIcsDateTime(start)}`,
+    `DTEND:${formatIcsDateTime(end)}`,
+    `SUMMARY:${escapeIcsText(cleanSummary)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
 }
 
 export function buildSampleFamilyIcs(): string {
@@ -120,18 +151,24 @@ export function analyzeCalendarClashes(
   icsText: string,
   hourly: HourlyForecastPoint[],
   cityName: string,
+  utcOffsetSeconds = 0,
 ): CalendarShieldReport {
   const events = parseIcsCalendarOnDevice(icsText);
   const clashes: CalendarClash[] = [];
 
   for (const ev of events) {
-    const evMs = new Date(ev.startIso).getTime();
+    const eventDate = getCityLocalDate(ev.startIso, utcOffsetSeconds);
+    if (!eventDate) continue;
+    const evMs = eventDate.getTime();
     // Match closest hourly forecast point
     const closest =
       hourly.reduce<HourlyForecastPoint | null>((best, pt) => {
         if (!best) return pt;
-        return Math.abs(new Date(pt.time).getTime() - evMs) <
-          Math.abs(new Date(best.time).getTime() - evMs)
+        const pointDate = getCityLocalDate(pt.time, utcOffsetSeconds);
+        const bestDate = getCityLocalDate(best.time, utcOffsetSeconds);
+        return pointDate &&
+          bestDate &&
+          Math.abs(pointDate.getTime() - evMs) < Math.abs(bestDate.getTime() - evMs)
           ? pt
           : best;
       }, null) ?? hourly[0];
@@ -143,9 +180,11 @@ export function analyzeCalendarClashes(
 
     // Look within +/- 6 hours (or daytime) for the lowest PM2.5 alternative
     const sameDayCandidates = hourly.filter((pt) => {
-      const diffHrs = Math.abs(new Date(pt.time).getTime() - evMs) / 3600_000;
-      const hr = new Date(pt.time).getHours();
-      return diffHrs <= 8 && hr >= 8 && hr <= 19;
+      const pointDate = getCityLocalDate(pt.time, utcOffsetSeconds);
+      const hour = getCityHour(pt.time, utcOffsetSeconds);
+      if (!pointDate || hour === null) return false;
+      const diffHrs = Math.abs(pointDate.getTime() - evMs) / 3600_000;
+      return diffHrs <= 8 && hour >= 8 && hour <= 19;
     });
     const pool = sameDayCandidates.length > 0 ? sameDayCandidates : hourly.slice(0, 24);
     const bestAlt = [...pool].sort((a, b) => a.pm25 - b.pm25)[0] ?? closest;
@@ -155,10 +194,7 @@ export function analyzeCalendarClashes(
         ? Math.max(15, Math.round(((closest.pm25 - bestAlt.pm25) / closest.pm25) * 100))
         : 65;
 
-    const altTime = new Date(bestAlt.time).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+    const altTime = formatCityTime(bestAlt.time, utcOffsetSeconds);
 
     const isSchool = /school/i.test(ev.summary);
     const isSport = /cricket|football|run|practice|walk|play|park/i.test(ev.summary);
@@ -191,7 +227,7 @@ export function analyzeCalendarClashes(
       ? [
           `👋 Hi Parents/Group — quick air-safety check for *${cityName}* over the next 48h:`,
           ...clashes.slice(0, 3).map((c) => {
-            const when = new Date(c.event.startIso).toLocaleString([], {
+            const when = formatCityTime(c.event.startIso, utcOffsetSeconds, {
               weekday: 'short',
               hour: 'numeric',
               minute: '2-digit',

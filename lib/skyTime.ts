@@ -16,6 +16,45 @@ export interface SkyState {
   isLightSky: boolean;
 }
 
+export function getCityLocalDate(isoTime: string, utcOffsetSeconds = 0): Date | null {
+  const localDateTime = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(isoTime);
+  if (localDateTime) {
+    const [, year, month, day, hour, minute, second = '0'] = localDateTime;
+    return new Date(
+      Date.UTC(
+        Number(year),
+        Number(month) - 1,
+        Number(day),
+        Number(hour),
+        Number(minute),
+        Number(second),
+      ),
+    );
+  }
+
+  const timestamp = Date.parse(isoTime);
+  return Number.isNaN(timestamp) ? null : new Date(timestamp + utcOffsetSeconds * 1000);
+}
+
+export function getCityHour(isoTime: string, utcOffsetSeconds = 0): number | null {
+  return getCityLocalDate(isoTime, utcOffsetSeconds)?.getUTCHours() ?? null;
+}
+
+export function formatCityTime(
+  isoTime: string,
+  utcOffsetSeconds = 0,
+  options: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' },
+): string {
+  const date = getCityLocalDate(isoTime, utcOffsetSeconds);
+  if (!date) return 'Time unavailable';
+
+  return new Intl.DateTimeFormat('en-US', {
+    ...options,
+    timeZone: 'UTC',
+    hour12: true,
+  }).format(date);
+}
+
 /**
  * Computes celestial positions (Sun, Moon, Stars) and bright atmospheric sky colors
  * from real current local time (adjusted for city UTC offset if available + optional forecast offset).
@@ -28,21 +67,18 @@ export function computeSkyState(params: {
 }): SkyState {
   const { utcOffsetSeconds, hourOffset = 0, pm25 = 40, now = new Date() } = params;
 
-  let targetDate: Date;
-  if (typeof utcOffsetSeconds === 'number') {
-    const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
-    targetDate = new Date(utcMs + utcOffsetSeconds * 1000 + hourOffset * 3600_000);
-  } else {
-    targetDate = new Date(now.getTime() + hourOffset * 3600_000);
-  }
-
-  const hours = targetDate.getHours();
-  const minutes = targetDate.getMinutes();
+  const targetDate = new Date(
+    now.getTime() + (utcOffsetSeconds ?? 0) * 1000 + hourOffset * 3600_000,
+  );
+  const hours = targetDate.getUTCHours();
+  const minutes = targetDate.getUTCMinutes();
   const hourDecimal = hours + minutes / 60;
 
-  const localTimeLabel = targetDate.toLocaleTimeString([], {
+  const localTimeLabel = targetDate.toLocaleTimeString('en-GB', {
+    timeZone: 'UTC',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
 
   let phase: SkyPhase = 'day';

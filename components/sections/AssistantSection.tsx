@@ -12,15 +12,14 @@ import {
   KeyRound,
   Loader2,
   Maximize2,
-  Mic,
-  MicOff,
   Send,
   Shield,
   Sparkles,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { LOCALE_LABELS } from '@/lib/i18n';
 import { buildExposureContextPayload } from '@/lib/exposureContext';
+import { CITY_SUMMARY_LANGUAGES, type IndianLanguageCode } from '@/lib/indianLanguages';
+import { getTtsVoices, speakText, type SpeechPlayback } from '@/lib/speech';
 import {
   fetchAiEngineStatus,
   formatAiSourceLabel,
@@ -34,6 +33,7 @@ import { useFamilyStore } from '@/store/useFamily';
 import { useHomeStore } from '@/store/useHome';
 import { useProfileStore } from '@/store/useProfile';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { CityVoiceSummary } from '@/components/ui/CityVoiceSummary';
 import { MagneticButton } from '@/components/ui/MagneticButton';
 
 interface ChatTurn {
@@ -83,39 +83,23 @@ const MASK_COMPARISON = [
   },
 ];
 
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-interface SpeechRecognitionResultLike {
-  0: SpeechRecognitionAlternativeLike;
-}
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-interface SpeechRecognitionInstance {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
 export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
   const t = useTranslations('assistant');
   const snapshot = useAirStore((s) => s.snapshot);
   const profile = useProfileStore((s) => s.profile);
   const locale = useProfileStore((s) => s.locale);
+  const citySummaryLanguage = useProfileStore((s) => s.citySummaryLanguage);
   const familyMembers = useFamilyStore((s) => s.members);
   const { rooms, manualSensorPm25 } = useHomeStore();
 
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState('');
+  const [voiceDraft, setVoiceDraft] = useState('');
+  const [voiceDraftLanguage, setVoiceDraftLanguage] = useState<IndianLanguageCode | null>(null);
+  const [voiceDraftVoice, setVoiceDraftVoice] = useState<string | null>(null);
+  const [voiceReplyNotice, setVoiceReplyNotice] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [streamingPreview, setStreamingPreview] = useState('');
-  const [listening, setListening] = useState(false);
   const [showSamples, setShowSamples] = useState(false);
   const [showSetupHelp, setShowSetupHelp] = useState(false);
   const [copiedEnv, setCopiedEnv] = useState(false);
@@ -126,8 +110,10 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
     anthropicConfigured: false,
     model: 'contextual-air-engine',
   });
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const feedContainerRef = useRef<HTMLDivElement>(null);
+  const voiceReplyPlaybackRef = useRef<SpeechPlayback | null>(null);
+
+  useEffect(() => () => voiceReplyPlaybackRef.current?.stop(), []);
 
   useEffect(() => {
     void fetchAiEngineStatus().then(setAiStatus);
@@ -142,7 +128,12 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
 
   const welcomeMessage = `Hi! I'm synced to ${snapshot.location.name}'s live US AQI (${snapshot.current.usAqi}, PM2.5 ${snapshot.current.pm25} µg/m³). Ask me for quick tips, walk timing, masks, or budget indoor fixes in English, Hindi, or Hinglish.`;
 
-  const sendMessage = async (textToSend?: string) => {
+  const sendMessage = async (
+    textToSend?: string,
+    responseLanguage?: string,
+    speakReply = false,
+    speechVoice?: string | null,
+  ) => {
     const query = (textToSend ?? input).trim();
     if (!query || streaming) return;
 
@@ -166,26 +157,55 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
         manualSensorPm25,
       });
 
-      const { data: finalData, source: finalSource, streamedText } = await streamAssistantReply({
+      const {
+        data: finalData,
+        source: finalSource,
+        streamedText,
+      } = await streamAssistantReply({
         messages: apiMessages,
         profile,
         air: snapshot,
         locale,
+        responseLanguage,
         exposureContext,
         preferredProvider,
         onDelta: (preview) => setStreamingPreview(preview),
       });
 
+      const answer = finalData?.answer || streamedText || 'Here is your personalized guidance.';
       setTurns((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
-          text: finalData?.answer || streamedText || 'Here is your personalized guidance.',
+          text: answer,
           structured: finalData ?? undefined,
           source: finalSource,
         },
       ]);
+      if (speakReply && responseLanguage) {
+        const language = CITY_SUMMARY_LANGUAGES.find((item) => item.code === responseLanguage);
+        if (language) {
+          const voice = speechVoice
+            ? getTtsVoices(language.code).find((item) => item.id === speechVoice)
+            : undefined;
+          if (!voice) {
+            setVoiceReplyNotice(`No TTS voice is configured for ${language.name}.`);
+          } else {
+            voiceReplyPlaybackRef.current?.stop();
+            void speakText(answer, voice.id)
+              .then((playback) => {
+                voiceReplyPlaybackRef.current = playback;
+                setVoiceReplyNotice(null);
+              })
+              .catch((error: unknown) => {
+                setVoiceReplyNotice(
+                  error instanceof Error ? error.message : 'Could not play the spoken reply.',
+                );
+              });
+          }
+        }
+      }
     } catch {
       setTurns((prev) => [
         ...prev,
@@ -199,49 +219,6 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
       setStreaming(false);
       setStreamingPreview('');
     }
-  };
-
-  const toggleVoiceInput = () => {
-    if (typeof window === 'undefined') return;
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
-
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionInstance;
-      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-    };
-    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!Rec) {
-      setTurns((prev) => [
-        ...prev,
-        {
-          id: `mic-${Date.now()}`,
-          role: 'assistant',
-          text: 'Voice recognition is not supported in this browser; please type your question in English, Hindi, or Hinglish.',
-        },
-      ]);
-      return;
-    }
-
-    const recognition = new Rec();
-    recognition.lang = LOCALE_LABELS[locale].speechLang;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onresult = (event) => {
-      const spoken = event.results?.[0]?.[0]?.transcript ?? '';
-      if (spoken) {
-        setInput(spoken);
-        void sendMessage(spoken);
-      }
-    };
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
-    recognitionRef.current = recognition;
-    setListening(true);
-    recognition.start();
   };
 
   return (
@@ -290,7 +267,9 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
               >
                 <option value="auto">Auto GenAI</option>
                 {aiStatus.geminiConfigured && <option value="gemini">Google Gemini</option>}
-                {aiStatus.anthropicConfigured && <option value="anthropic">Anthropic Claude</option>}
+                {aiStatus.anthropicConfigured && (
+                  <option value="anthropic">Anthropic Claude</option>
+                )}
               </select>
             )}
 
@@ -314,12 +293,19 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
         </div>
 
         {showSetupHelp && (
-          <GlassCard variant="elevated" className="mb-6 border border-[var(--aqi-accent)]/35 p-5 text-xs">
+          <GlassCard
+            variant="elevated"
+            className="border-[var(--aqi-accent)]/35 mb-6 border p-5 text-xs"
+          >
             {aiStatus.activeProvider === 'local-engine' ? (
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-[var(--aqi-accent)]">
-                    Connect Free Google Gemini GenAI ({aiStatus.model === 'contextual-air-engine' ? 'gemini-3.5-flash-lite' : aiStatus.model}) or Claude
+                    Connect Free Google Gemini GenAI (
+                    {aiStatus.model === 'contextual-air-engine'
+                      ? 'gemini-3.5-flash-lite'
+                      : aiStatus.model}
+                    ) or Claude
                   </p>
                   <p className="mt-1 max-w-2xl text-[var(--text-secondary)]">
                     Get a free API key from Google AI Studio (aistudio.google.com) and save it in a{' '}
@@ -367,6 +353,17 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Conversational Streaming Panel */}
           <GlassCard variant="elevated" className="flex flex-col p-5 sm:p-6 lg:col-span-7">
+            <CityVoiceSummary
+              snapshot={snapshot}
+              onVoiceQuestion={(spoken, _summary, language, voice) => {
+                setInput(spoken);
+                setVoiceDraft(spoken);
+                setVoiceDraftLanguage(language);
+                setVoiceDraftVoice(voice);
+                setVoiceReplyNotice(null);
+              }}
+            />
+
             {/* Quick-Reply Chips */}
             <div className="mb-4 flex flex-wrap gap-2">
               {QUICK_PROMPTS.map((qp) => (
@@ -502,7 +499,7 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
               )}
             </div>
 
-            {/* Input Form + Voice Input */}
+            {/* Text input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -510,24 +507,14 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
               }}
               className="flex items-center gap-2"
             >
-              <button
-                type="button"
-                onClick={toggleVoiceInput}
-                aria-label={listening ? 'Stop voice input' : 'Start voice input'}
-                className={clsx(
-                  'flex min-h-[46px] min-w-[46px] items-center justify-center rounded-full border transition',
-                  listening
-                    ? 'border-rose-400 bg-rose-500/30 text-rose-100'
-                    : 'border-white/20 bg-white/10 text-[var(--text-primary)] hover:bg-white/20',
-                )}
-              >
-                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
-
               <input
                 type="text"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  setVoiceDraft('');
+                  setVoiceDraftLanguage(null);
+                }}
                 placeholder={t('placeholder')}
                 aria-label="Ask AirNest AI"
                 className="min-h-[46px] flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--aqi-accent)] focus:outline-none"
@@ -538,6 +525,32 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
                 <span className="hidden sm:inline">Ask</span>
               </MagneticButton>
             </form>
+
+            {voiceDraft && (
+              <button
+                type="button"
+                disabled={streaming}
+                onClick={() => {
+                  const spokenQuestion = voiceDraft;
+                  const spokenLanguage = voiceDraftLanguage ?? citySummaryLanguage;
+                  const spokenVoice = voiceDraftVoice;
+                  setVoiceDraft('');
+                  setVoiceDraftLanguage(null);
+                  setVoiceDraftVoice(null);
+                  setInput('');
+                  void sendMessage(spokenQuestion, spokenLanguage, true, spokenVoice);
+                }}
+                className="mt-2 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[var(--aqi-badge-bg)] px-5 text-sm font-semibold text-[var(--aqi-badge-text)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" />
+                Send spoken question
+              </button>
+            )}
+            {voiceReplyNotice && (
+              <p className="mt-2 text-xs text-rose-300" role="status">
+                {voiceReplyNotice}
+              </p>
+            )}
 
             <p className="mt-2 text-[11px] text-[var(--text-muted)]">
               Not a medical device. For chest pain or severe breathlessness, contact a doctor or
@@ -590,8 +603,8 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
               </div>
 
               <div className="mt-4 rounded-2xl bg-black/20 p-3.5 text-xs text-[var(--text-secondary)]">
-                <strong className="text-[var(--aqi-accent)]">10-Second Fit Check:</strong> Pinch
-                the nose clip tightly, exhale sharply, and verify glasses don&apos;t fog and zero air
+                <strong className="text-[var(--aqi-accent)]">10-Second Fit Check:</strong> Pinch the
+                nose clip tightly, exhale sharply, and verify glasses don&apos;t fog and zero air
                 leaks beside your nose bridge.
               </div>
             </GlassCard>
@@ -609,7 +622,10 @@ export function AssistantSection({ fullPage = false }: { fullPage?: boolean }) {
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {SAMPLE_CONVERSATIONS.map((sc) => (
-                <div key={sc.id} className="rounded-2xl border border-white/15 bg-white/5 p-4 text-xs">
+                <div
+                  key={sc.id}
+                  className="rounded-2xl border border-white/15 bg-white/5 p-4 text-xs"
+                >
                   <p className="font-semibold text-[var(--aqi-accent)]">{sc.title}</p>
                   <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{sc.contextSummary}</p>
                   <p className="mt-2 font-medium text-[var(--text-primary)]">

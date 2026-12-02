@@ -3,10 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Calendar, Check, Copy, Upload } from 'lucide-react';
 import { GlassCard } from '@/components/ui/GlassCard';
-import {
-  analyzeIcsForAirClashes,
-  buildSampleFamilyIcs,
-} from '@/lib/daily/calendarShield';
+import { analyzeIcsForAirClashes, buildSampleFamilyIcs } from '@/lib/daily/calendarShield';
+import { buildManualEventIcs } from '@/lib/icsShield';
 import { useAirStore } from '@/store/useAir';
 import { useProfileStore } from '@/store/useProfile';
 
@@ -17,6 +15,10 @@ export function CalendarShieldCard() {
   const [icsSource, setIcsSource] = useState<string>('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [copiedParentsMsg, setCopiedParentsMsg] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [manualCheckOpen, setManualCheckOpen] = useState(false);
+  const [manualEventTitle, setManualEventTitle] = useState('Outdoor activity');
+  const [manualEventTime, setManualEventTime] = useState('');
 
   const result = useMemo(() => {
     if (!icsSource) return null;
@@ -26,14 +28,56 @@ export function CalendarShieldCard() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setFileName(file.name);
-    setIcsSource(text);
+    e.currentTarget.value = '';
+    setIcsSource('');
+    setFileName(null);
+    setUploadError(null);
+
+    if (!file.name.toLowerCase().endsWith('.ics')) {
+      setUploadError('Choose a calendar export with the .ics file extension.');
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        setUploadError(
+          'This .ics file is empty. Export your calendar again and choose the new file.',
+        );
+        return;
+      }
+      setFileName(file.name);
+      setIcsSource(text);
+    } catch {
+      setUploadError('Could not read this file. Export your calendar as .ics and try again.');
+    }
   };
 
   const handleLoadDemo = () => {
     setFileName('sample-family-schedule.ics (demo)');
     setIcsSource(buildSampleFamilyIcs(snapshot));
+    setUploadError(null);
+  };
+
+  const handleManualCheck = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const start = new Date(manualEventTime);
+    const now = Date.now();
+    const title = manualEventTitle.trim();
+
+    if (!title || !manualEventTime || Number.isNaN(start.getTime())) {
+      setUploadError('Enter an event name and date and time.');
+      return;
+    }
+    if (start.getTime() < now || start.getTime() > now + 48 * 60 * 60_000) {
+      setUploadError('Choose a future time within the next 48 hours.');
+      return;
+    }
+
+    setIcsSource(buildManualEventIcs(title, start));
+    setFileName(`Manual time check: ${title}`);
+    setUploadError(null);
+    setManualCheckOpen(false);
   };
 
   const handleCopyParents = async () => {
@@ -57,12 +101,13 @@ export function CalendarShieldCard() {
           48h Outdoor Clash Check
         </h3>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          Upload an <code>.ics</code> file—parsed completely on your device with no account or server
-          upload.
+          An <code>.ics</code> file is a calendar export. In your calendar app, choose Export or
+          Save as iCalendar, then upload the <code>.ics</code> file here. If the export is a ZIP,
+          unzip it first. The check stays on this device.
         </p>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--glass-border)] bg-white/15 px-4 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-white/25 focus-within:ring-2 focus-within:ring-[var(--aqi-accent)]">
+          <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--glass-border)] bg-white/15 px-4 text-xs font-semibold text-[var(--text-primary)] transition focus-within:ring-2 focus-within:ring-[var(--aqi-accent)] hover:bg-white/25">
             <Upload className="h-4 w-4" aria-hidden="true" />
             <span>Upload .ics</span>
             <input
@@ -85,9 +130,64 @@ export function CalendarShieldCard() {
           </button>
         </div>
 
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => setManualCheckOpen((open) => !open)}
+            aria-expanded={manualCheckOpen}
+            className="min-h-[40px] text-xs font-semibold text-[var(--aqi-accent)] underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+          >
+            {manualCheckOpen ? 'Close manual check' : "Don't have an .ics file? Check one time"}
+          </button>
+          {manualCheckOpen && (
+            <form
+              onSubmit={handleManualCheck}
+              className="mt-2 grid gap-2 rounded-2xl border border-[var(--glass-border)] bg-black/5 p-3 dark:bg-white/5 sm:grid-cols-[1fr_1fr_auto]"
+              data-testid="d4-manual-check-form"
+            >
+              <label className="text-xs font-medium text-[var(--text-secondary)]">
+                Event name
+                <input
+                  type="text"
+                  value={manualEventTitle}
+                  onChange={(event) => setManualEventTitle(event.target.value)}
+                  required
+                  maxLength={100}
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--glass-border)] bg-transparent px-3 text-sm text-[var(--text-primary)]"
+                />
+              </label>
+              <label className="text-xs font-medium text-[var(--text-secondary)]">
+                Event date and time (your device’s local time)
+                <input
+                  type="datetime-local"
+                  value={manualEventTime}
+                  onChange={(event) => setManualEventTime(event.target.value)}
+                  required
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--glass-border)] bg-transparent px-3 text-sm text-[var(--text-primary)]"
+                />
+              </label>
+              <button
+                type="submit"
+                className="min-h-[44px] self-end rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
+              >
+                Check time
+              </button>
+            </form>
+          )}
+        </div>
+
         {fileName && (
           <p className="mt-2 truncate text-xs font-medium text-[var(--aqi-accent)]">
             Loaded: {fileName}
+          </p>
+        )}
+
+        {uploadError && (
+          <p
+            role="alert"
+            className="mt-3 rounded-2xl border border-rose-400/40 bg-rose-500/15 p-3 text-xs text-rose-700 dark:text-rose-200"
+          >
+            {uploadError}
           </p>
         )}
 
@@ -109,7 +209,7 @@ export function CalendarShieldCard() {
             {result.clashes.length > 0 ? (
               <div
                 data-testid="d4-clash-list"
-                className="max-h-56 space-y-2 overflow-y-auto overflow-x-auto pr-1"
+                className="max-h-56 space-y-2 overflow-x-auto overflow-y-auto pr-1"
               >
                 {result.clashes.map((clash) => (
                   <div
@@ -126,7 +226,10 @@ export function CalendarShieldCard() {
                       </span>
                     </div>
                     <p className="mt-1 text-[var(--text-secondary)]">
-                      Safer slot: <strong className="text-[var(--text-primary)]">{clash.betterSlotLabel}</strong>{' '}
+                      Safer slot:{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {clash.betterSlotLabel}
+                      </strong>{' '}
                       (~{clash.betterSlotAqi} AQI)
                     </p>
                   </div>
@@ -156,7 +259,9 @@ export function CalendarShieldCard() {
             ) : (
               <Copy className="h-4 w-4" />
             )}
-            <span>{copiedParentsMsg ? 'Copied for Parents’ Group' : 'Copy Parents’ Group Message'}</span>
+            <span>
+              {copiedParentsMsg ? 'Copied for Parents’ Group' : 'Copy Parents’ Group Message'}
+            </span>
           </button>
         </div>
       )}

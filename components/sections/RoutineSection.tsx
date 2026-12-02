@@ -17,6 +17,7 @@ import {
 import { clsx } from 'clsx';
 import { buildCleanAirRoutine } from '@/lib/airApi';
 import { getAqiMeta } from '@/lib/aqiMath';
+import { formatCityTime } from '@/lib/skyTime';
 import { useAirStore } from '@/store/useAir';
 import { useBudgetStore } from '@/store/useBudget';
 import { useProfileStore } from '@/store/useProfile';
@@ -46,7 +47,7 @@ export function RoutineSection() {
   const routine = buildCleanAirRoutine(snapshot, profile, timeOffset);
 
   const previewTimeStr = previewPoint
-    ? new Date(previewPoint.time).toLocaleString([], {
+    ? formatCityTime(previewPoint.time, snapshot.location.utcOffsetSeconds, {
         weekday: 'short',
         hour: 'numeric',
         minute: '2-digit',
@@ -253,7 +254,11 @@ export function RoutineSection() {
                 : 'Show 48h Smog Time Machine & Forecast'}
             </span>
           </span>
-          {showTimeMachine ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+          {showTimeMachine ? (
+            <ChevronUp className="h-5 w-5" />
+          ) : (
+            <ChevronDown className="h-5 w-5" />
+          )}
         </button>
 
         {showTimeMachine && (
@@ -318,7 +323,11 @@ export function RoutineSection() {
               </div>
             </div>
 
-            <HourlyForecastChart hourly={snapshot.hourly} selectedOffset={timeOffset} />
+            <HourlyForecastChart
+              hourly={snapshot.hourly}
+              selectedOffset={timeOffset}
+              utcOffsetSeconds={snapshot.location.utcOffsetSeconds}
+            />
           </GlassCard>
         )}
       </div>

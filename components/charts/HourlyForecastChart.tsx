@@ -12,10 +12,12 @@ import {
   YAxis,
 } from 'recharts';
 import type { HourlyForecastPoint } from '@/lib/schema';
+import { formatCityTime } from '@/lib/skyTime';
 
 interface HourlyForecastChartProps {
   hourly: HourlyForecastPoint[];
   selectedOffset: number;
+  utcOffsetSeconds?: number;
 }
 
 interface ChartPoint {
@@ -49,12 +51,16 @@ function GlassChartTooltip({
   );
 }
 
-export function HourlyForecastChart({ hourly, selectedOffset }: HourlyForecastChartProps) {
+export function HourlyForecastChart({
+  hourly,
+  selectedOffset,
+  utcOffsetSeconds = 0,
+}: HourlyForecastChartProps) {
   const data: ChartPoint[] = useMemo(
     () =>
       hourly.slice(0, 48).map((pt, idx) => ({
         idx,
-        label: new Date(pt.time).toLocaleString([], {
+        label: formatCityTime(pt.time, utcOffsetSeconds, {
           weekday: 'short',
           hour: 'numeric',
         }),
@@ -63,7 +69,7 @@ export function HourlyForecastChart({ hourly, selectedOffset }: HourlyForecastCh
         wind: pt.windSpeed,
         pbl: pt.boundaryLayerHeight,
       })),
-    [hourly],
+    [hourly, utcOffsetSeconds],
   );
 
   const summaryText = useMemo(() => {

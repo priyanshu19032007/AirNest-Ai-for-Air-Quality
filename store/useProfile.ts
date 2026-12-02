@@ -13,6 +13,7 @@ import type {
   Locale,
   UserProfile,
 } from '@/lib/schema';
+import type { IndianLanguageCode } from '@/lib/indianLanguages';
 
 export interface CustomHelpline {
   id: string;
@@ -25,6 +26,7 @@ export interface CustomHelpline {
 interface ProfileState {
   profile: UserProfile;
   locale: Locale;
+  citySummaryLanguage: IndianLanguageCode;
   theme: 'dark' | 'light';
   textSize: 'normal' | 'large' | 'xl';
   reducedMotionOverride: boolean | null;
@@ -46,6 +48,7 @@ interface ProfileState {
   setOnboardingComplete: (complete: boolean) => void;
 
   setLocale: (locale: Locale) => void;
+  setCitySummaryLanguage: (language: IndianLanguageCode) => void;
   toggleTheme: () => void;
   setTheme: (theme: 'dark' | 'light') => void;
   setTextSize: (size: 'normal' | 'large' | 'xl') => void;
@@ -75,6 +78,7 @@ export const useProfileStore = create<ProfileState>()(
     (set) => ({
       profile: DEFAULT_PROFILE,
       locale: 'en',
+      citySummaryLanguage: 'en',
       theme: 'dark',
       textSize: 'normal',
       reducedMotionOverride: null,
@@ -95,11 +99,9 @@ export const useProfileStore = create<ProfileState>()(
           return { profile: { ...state.profile, members: next } };
         }),
 
-      setAreaType: (areaType) =>
-        set((state) => ({ profile: { ...state.profile, areaType } })),
+      setAreaType: (areaType) => set((state) => ({ profile: { ...state.profile, areaType } })),
 
-      setHomeType: (homeType) =>
-        set((state) => ({ profile: { ...state.profile, homeType } })),
+      setHomeType: (homeType) => set((state) => ({ profile: { ...state.profile, homeType } })),
 
       setCommuteMode: (commuteMode) =>
         set((state) => ({ profile: { ...state.profile, commuteMode } })),
@@ -131,8 +133,8 @@ export const useProfileStore = create<ProfileState>()(
         set((state) => ({ profile: { ...state.profile, onboardingComplete } })),
 
       setLocale: (locale) => set({ locale }),
-      toggleTheme: () =>
-        set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
+      setCitySummaryLanguage: (citySummaryLanguage) => set({ citySummaryLanguage }),
+      toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
       setTheme: (theme) => set({ theme }),
       setTextSize: (textSize) => set({ textSize }),
       setReducedMotionOverride: (reducedMotionOverride) => set({ reducedMotionOverride }),

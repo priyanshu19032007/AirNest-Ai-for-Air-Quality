@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Check, Copy, ExternalLink, MessageCircle, ShieldAlert } from 'lucide-react';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { isDailyAlertDue } from '@/lib/daily/alertSchedule';
 import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
-import { getLocalDateKey } from '@/lib/daily/checklist';
 import { useAirStore } from '@/store/useAir';
 import { useDailyStore } from '@/store/useDaily';
 import { useProfileStore } from '@/store/useProfile';
@@ -16,14 +16,15 @@ export function DailyAlertCard() {
 
   const alertNotifyEnabled = useDailyStore((s) => s.alertNotifyEnabled);
   const alertNotifyTime = useDailyStore((s) => s.alertNotifyTime);
+  const lastNotifiedDateKey = useDailyStore((s) => s.lastNotifiedDateKey);
   const setAlertNotifyEnabled = useDailyStore((s) => s.setAlertNotifyEnabled);
   const setAlertNotifyTime = useDailyStore((s) => s.setAlertNotifyTime);
+  const markNotifiedToday = useDailyStore((s) => s.markNotifiedToday);
 
   const [copied, setCopied] = useState(false);
   const [notifySupported, setNotifySupported] = useState(false);
   const [notifyPermission, setNotifyPermission] = useState<NotificationPermission>('default');
   const [notifyHint, setNotifyHint] = useState<string | null>(null);
-  const lastFiredDayRef = useRef<string | null>(null);
 
   const alert = useMemo(
     () => buildDailyAlertMessage(snapshot, profile, locale),
@@ -43,29 +44,53 @@ export function DailyAlertCard() {
       return;
     }
 
-    const checkSchedule = () => {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      const currentHm = `${hh}:${mm}`;
-      const todayKey = getLocalDateKey(now);
+    let timer: number | undefined;
 
-      if (currentHm >= alertNotifyTime && lastFiredDayRef.current !== todayKey) {
-        lastFiredDayRef.current = todayKey;
+    const checkSchedule = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      const now = new Date();
+      const currentPermission = Notification.permission;
+      if (currentPermission !== notifyPermission) {
+        setNotifyPermission(currentPermission);
+      }
+
+      if (
+        currentPermission === 'granted' &&
+        isDailyAlertDue(now, alertNotifyTime, lastNotifiedDateKey)
+      ) {
         try {
           new Notification(`AirNest Morning Alert — ${alert.city}`, {
             body: `AQI ${alert.usAqi} (${alert.categoryLabel}). ${alert.kidsAdvice}`,
           });
+          markNotifiedToday();
+          setNotifyHint(`Alert sent for ${alertNotifyTime}.`);
         } catch {
-          // Ignore environments where window.Notification constructor throws
+          setNotifyHint(
+            'Could not show the alert. Check notification settings and keep AirNest open.',
+          );
         }
       }
+
+      timer = window.setTimeout(checkSchedule, Math.max(1000, 60_000 - (Date.now() % 60_000)));
     };
 
     checkSchedule();
-    const timer = window.setInterval(checkSchedule, 30_000);
-    return () => window.clearInterval(timer);
-  }, [notifySupported, alertNotifyEnabled, notifyPermission, alertNotifyTime, alert]);
+    window.addEventListener('focus', checkSchedule);
+    document.addEventListener('visibilitychange', checkSchedule);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.removeEventListener('focus', checkSchedule);
+      document.removeEventListener('visibilitychange', checkSchedule);
+    };
+  }, [
+    notifySupported,
+    alertNotifyEnabled,
+    notifyPermission,
+    alertNotifyTime,
+    alert,
+    lastNotifiedDateKey,
+    markNotifiedToday,
+  ]);
 
   const handleCopy = async () => {
     try {
@@ -100,8 +125,8 @@ export function DailyAlertCard() {
       setAlertNotifyEnabled(true);
       setNotifyHint(
         locale === 'hi'
-          ? `टैब खुले रहने पर ${alertNotifyTime} बजे स्थानीय सूचना दी जाएगी।`
-          : `Local reminder armed for ${alertNotifyTime} while this app is open.`,
+          ? `यह टैब खुला रहने पर ${alertNotifyTime} बजे सूचना दी जाएगी।`
+          : `Reminder set for ${alertNotifyTime}. Keep AirNest open in a browser tab.`,
       );
     } else {
       setAlertNotifyEnabled(false);
