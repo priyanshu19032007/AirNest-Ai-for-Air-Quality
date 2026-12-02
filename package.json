@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "AirNest – GenAI-powered Urban Air Quality Assistant with Liquid Glass UI",
+  "allowScripts": {
+    "esbuild": true,
+    "protobufjs": true
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
