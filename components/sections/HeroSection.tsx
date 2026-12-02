@@ -219,13 +219,13 @@ export function HeroSection() {
     new Date(snapshot.fetchedAt).getTime() + (snapshot.location.utcOffsetSeconds ?? 0) * 1000,
   );
   const updatedAtLabel = now
-    ? updatedAt.toLocaleTimeString('en-GB', {
+    ? updatedAt.toLocaleTimeString('en-US', {
         timeZone: 'UTC',
-        hour: '2-digit',
+        hour: 'numeric',
         minute: '2-digit',
-        hourCycle: 'h23',
+        hour12: true,
       })
-    : '--:--';
+    : '--:-- --';
 
   const pollutantRows = [
     { name: 'PM2.5 (Fine)', val: Math.round(snapshot.current.pm25), who: 15, max: 300 },

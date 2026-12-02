@@ -66,7 +66,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await expect(
       page
         .locator('#hero')
-        .getByText(/• \d{2}:\d{2}/)
+        .getByText(/• \d{1,2}:\d{2} (AM|PM)/)
         .first(),
     ).toBeVisible();
     expect(hydrationErrors).toEqual([]);
@@ -186,6 +186,38 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     ).toHaveCount(0);
   });
 
+  test('site language defaults to English and offers every scheduled language', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+    await page.waitForTimeout(1500);
+    const siteLanguage = page.getByLabel('Site language').first();
+    await expect(siteLanguage).toHaveValue('en');
+    await expect(siteLanguage.locator('option')).toHaveCount(24);
+    await siteLanguage.selectOption('hi');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hi-IN');
+    await expect(page.locator('h1')).toContainText('आपके आसपास की हवा');
+
+    await siteLanguage.selectOption('ta');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ta-IN');
+    await expect(
+      page.getByRole('navigation', { name: 'Primary Navigation' }).getByRole('link', {
+        name: 'நேரலை காற்று',
+      }),
+    ).toBeVisible();
+    await page.locator('#daily-toolkit').scrollIntoViewIfNeeded();
+    await expect(page.locator('#daily-toolkit-heading')).toContainText('காலை எச்சரிக்கைகள், பட்டியல்');
+    await expect(page.getByRole('heading', { name: 'ஒலி சுருக்கம்' })).toBeVisible();
+    await expect(
+      page
+        .getByRole('combobox', {
+          name: 'Select an Indian language for the city summary and voice input',
+        })
+        .first(),
+    ).toHaveValue('en');
+  });
+
   test('scheduled browser alerts fire once after permission is granted', async ({ page }) => {
     await page.addInitScript(() => {
       const notificationLog: { title: string; body: string }[] = [];
@@ -211,13 +243,21 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
-    const timeInput = page.getByLabel('Daily morning alert notification time');
+    const timeGroup = page.getByRole('group', {
+      name: 'Daily morning alert notification time',
+    });
     const notifyButton = page.getByRole('button', { name: 'Notify Me' });
     await expect(notifyButton).toBeVisible();
 
     const now = new Date();
-    const scheduledTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    await timeInput.fill(scheduledTime);
+    const hour24 = now.getHours();
+    const hour12 = hour24 % 12 || 12;
+    const scheduledTime = `${hour12}:${String(now.getMinutes()).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`;
+    await timeGroup.getByLabel('Alert hour').selectOption(String(hour12));
+    await timeGroup
+      .getByLabel('Alert minute')
+      .selectOption(String(now.getMinutes()).padStart(2, '0'));
+    await timeGroup.getByLabel('Alert AM or PM').selectOption(hour24 >= 12 ? 'PM' : 'AM');
     await notifyButton.click();
     await expect(page.getByText(`Alert sent for ${scheduledTime}.`)).toBeVisible();
 
@@ -257,6 +297,62 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#family-risk')).toContainText('Plan personalized');
+  });
+
+  test('community standings use the checklist score and real local member entries', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const community = page.locator('#community');
+    await community.scrollIntoViewIfNeeded();
+
+    await expect(community).toContainText('Group: Not set up');
+    await page.waitForTimeout(1500);
+    await expect(community).not.toContainText(/Sharma Family|Sunrise RWA|Mehta Family|Iyer Family/);
+    const familyNameInput = community.getByLabel('Your family or user name');
+    await familyNameInput.fill('Kaur Household');
+    await expect(familyNameInput).toHaveValue('Kaur Household');
+    await community.getByRole('button', { name: 'Create a new group' }).click();
+    await expect(community).toContainText(/Group: NEST-\d{3}/);
+
+    await community.getByLabel('Group member name').fill('Patel Home');
+    await community.getByLabel('Member clean-air points').fill('35');
+    await community.getByLabel('Member checklist streak').fill('3');
+    await community.getByRole('button', { name: 'Add member' }).click();
+    await expect(community.getByTestId('community-members-list')).toContainText('Patel Home');
+
+    const checklist = page.locator('#daily-toolkit');
+    await checklist.scrollIntoViewIfNeeded();
+    await checklist.getByRole('checkbox').first().click();
+    await community.scrollIntoViewIfNeeded();
+    await expect(community.getByTestId('community-own-standing')).toContainText('Kaur Household');
+    await expect(community.getByTestId('community-own-standing')).toContainText('10 pts');
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#community')).toContainText('Patel Home');
+    await expect(page.locator('#community')).toContainText('Kaur Household');
+  });
+
+  test('one calendar clash card remains and uses responsive 12-hour manual time fields', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const toolkit = page.locator('#daily-toolkit');
+    await expect(toolkit).toBeVisible({ timeout: 20000 });
+    await expect(page.getByRole('heading', { name: '48h Outdoor Clash Check' })).toHaveCount(1);
+    await toolkit.getByRole('button', { name: "Don't have an .ics file? Check one time" }).click();
+
+    const form = toolkit.getByTestId('d4-manual-check-form');
+    await expect(form.getByLabel('Event date')).toBeVisible();
+    await expect(form.getByLabel('Event hour')).toBeVisible();
+    await expect(form.getByLabel('AM or PM')).toBeVisible();
+    const controls = await Promise.all(
+      ['Event name', 'Event date', 'Event hour', 'AM or PM'].map(async (label) =>
+        form.getByLabel(label).boundingBox(),
+      ),
+    );
+    expect(controls.every((box) => box && box.width > 0 && box.height > 0)).toBe(true);
   });
 
   for (const vp of REQUIRED_WIDTHS) {
@@ -394,12 +490,21 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await expect(toolkit.getByRole('alert')).toContainText('.ics file extension');
     await toolkit.getByRole('button', { name: "Don't have an .ics file? Check one time" }).click();
     const manualForm = toolkit.getByTestId('d4-manual-check-form');
-    const manualDateTime = await page.evaluate(() => {
+    const manualTime = await page.evaluate(() => {
       const date = new Date(Date.now() + 4 * 60 * 60_000);
       const pad = (part: number) => String(part).padStart(2, '0');
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      const hour = date.getHours();
+      return {
+        date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+        hour: String(hour % 12 || 12),
+        minute: String(date.getMinutes()),
+        period: hour >= 12 ? 'PM' : 'AM',
+      };
     });
-    await manualForm.locator('input[type="datetime-local"]').fill(manualDateTime);
+    await manualForm.getByLabel('Event date').fill(manualTime.date);
+    await manualForm.getByLabel('Event hour').fill(manualTime.hour);
+    await manualForm.getByLabel('Event minute').fill(manualTime.minute);
+    await manualForm.getByLabel('AM or PM').selectOption(manualTime.period);
     await manualForm.getByRole('button', { name: 'Check time' }).click();
     await expect(toolkit.getByText('Manual time check: Outdoor activity')).toBeVisible();
 

@@ -23,6 +23,13 @@ export interface CustomHelpline {
   isCustom?: boolean;
 }
 
+export interface CommunityMember {
+  id: string;
+  name: string;
+  points: number;
+  streak: number;
+}
+
 interface ProfileState {
   profile: UserProfile;
   locale: Locale;
@@ -33,6 +40,7 @@ interface ProfileState {
   airHeroMode: boolean;
   communityGroupCode: string;
   communityAlias: string;
+  communityMembers: CommunityMember[];
   cleanAirPoints: number;
   streakDays: number;
   completedHeroMissions: string[];
@@ -56,6 +64,8 @@ interface ProfileState {
   toggleAirHeroMode: () => void;
   setCommunityGroupCode: (code: string) => void;
   setCommunityAlias: (alias: string) => void;
+  addCommunityMember: (member: Omit<CommunityMember, 'id'>) => void;
+  removeCommunityMember: (id: string) => void;
   addCleanAirPoints: (pts: number) => void;
   toggleHeroMission: (missionId: string) => void;
   addCustomHelpline: (item: Omit<CustomHelpline, 'id'>) => void;
@@ -83,10 +93,11 @@ export const useProfileStore = create<ProfileState>()(
       textSize: 'normal',
       reducedMotionOverride: null,
       airHeroMode: false,
-      communityGroupCode: 'GREEN-NEST-108',
-      communityAlias: 'Mehta Family',
-      cleanAirPoints: 140,
-      streakDays: 4,
+      communityGroupCode: '',
+      communityAlias: '',
+      communityMembers: [],
+      cleanAirPoints: 0,
+      streakDays: 0,
       completedHeroMissions: ['mission-mask'],
       customHelplines: [],
 
@@ -141,6 +152,17 @@ export const useProfileStore = create<ProfileState>()(
       toggleAirHeroMode: () => set((state) => ({ airHeroMode: !state.airHeroMode })),
       setCommunityGroupCode: (communityGroupCode) => set({ communityGroupCode }),
       setCommunityAlias: (communityAlias) => set({ communityAlias }),
+      addCommunityMember: (member) =>
+        set((state) => ({
+          communityMembers: [
+            ...state.communityMembers,
+            { ...member, id: `community-member-${Date.now()}-${state.communityMembers.length}` },
+          ],
+        })),
+      removeCommunityMember: (id) =>
+        set((state) => ({
+          communityMembers: state.communityMembers.filter((member) => member.id !== id),
+        })),
       addCleanAirPoints: (pts) =>
         set((state) => ({ cleanAirPoints: Math.max(0, state.cleanAirPoints + pts) })),
       toggleHeroMission: (missionId) =>
@@ -169,6 +191,31 @@ export const useProfileStore = create<ProfileState>()(
     }),
     {
       name: 'airnest-profile-v1',
+      version: 2,
+      migrate: (persistedState, version) => {
+        const state = persistedState as Partial<ProfileState>;
+        if (version >= 2) {
+          return {
+            ...state,
+            communityGroupCode: state.communityGroupCode ?? '',
+            communityAlias: state.communityAlias ?? '',
+            communityMembers: state.communityMembers ?? [],
+            cleanAirPoints: state.cleanAirPoints ?? 0,
+            streakDays: state.streakDays ?? 0,
+          } as ProfileState;
+        }
+
+        const hadPlaceholderAlias = state.communityAlias === 'Mehta Family';
+        return {
+          ...state,
+          communityGroupCode:
+            state.communityGroupCode === 'GREEN-NEST-108' ? '' : (state.communityGroupCode ?? ''),
+          communityAlias: hadPlaceholderAlias ? '' : (state.communityAlias ?? ''),
+          communityMembers: state.communityMembers ?? [],
+          cleanAirPoints: Math.max(0, (state.cleanAirPoints ?? 140) - 140),
+          streakDays: 0,
+        } as ProfileState;
+      },
     },
   ),
 );

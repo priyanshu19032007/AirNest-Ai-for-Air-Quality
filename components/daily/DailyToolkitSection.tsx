@@ -8,9 +8,13 @@ import { CalendarShieldCard } from '@/components/daily/CalendarShieldCard';
 import { CivicLetterCard } from '@/components/daily/CivicLetterCard';
 import { CostGuideCard } from '@/components/daily/CostGuideCard';
 import { HelplinesCard } from '@/components/daily/HelplinesCard';
+import { DRAFT_UI_LABELS } from '@/lib/i18n';
+import { useProfileStore } from '@/store/useProfile';
 
 export function DailyToolkitSection() {
   const sectionRef = useRef<HTMLElement>(null);
+  const locale = useProfileStore((s) => s.locale);
+  const copy = DRAFT_UI_LABELS[locale];
 
   // Supports TV D-pad / keyboard arrow navigation between interactive controls inside this section
   const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -35,9 +39,7 @@ export function DailyToolkitSection() {
     if (idx === -1) return;
 
     const forward = e.key === 'ArrowRight' || e.key === 'ArrowDown';
-    const nextIdx = forward
-      ? Math.min(focusables.length - 1, idx + 1)
-      : Math.max(0, idx - 1);
+    const nextIdx = forward ? Math.min(focusables.length - 1, idx + 1) : Math.max(0, idx - 1);
     if (nextIdx !== idx) {
       e.preventDefault();
       focusables[nextIdx].focus();
@@ -50,27 +52,26 @@ export function DailyToolkitSection() {
       ref={sectionRef}
       onKeyDown={handleKeyDown}
       aria-labelledby="daily-toolkit-heading"
-      className="px-4 py-8 sm:px-6 lg:px-8 3xl:px-12"
+      className="px-4 py-6 sm:px-6 lg:px-8 3xl:px-12"
     >
-      <div className="mx-auto max-w-[1200px] space-y-5 3xl:max-w-[1440px]">
+      <div className="mx-auto max-w-[1200px] space-y-3 3xl:max-w-[1440px]">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-widest text-[var(--aqi-accent)]">
-            On-Device Daily Toolkit
+            {copy.toolkitEyebrow}
           </p>
           <h2
             id="daily-toolkit-heading"
             className="font-serif text-[clamp(1.5rem,2.6vw,2.4rem)] text-[var(--text-primary)]"
           >
-            Morning Alerts, Checklist, Voice &amp; Local Tools
+            {copy.toolkitHeading}
           </h2>
           <p className="max-w-2xl text-xs text-[var(--text-secondary)] sm:text-sm">
-            Works offline on your device. Estimates are clearly marked as estimates; prices and
-            helplines are entered only by you.
+            {copy.toolkitDescription}
           </p>
         </div>
 
         {/* Single column on phones, 2 columns on tablets, 3 columns on laptops/desktops/TV */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 3xl:gap-6">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3 3xl:gap-5">
           <DailyAlertCard />
           <DailyChecklistCard />
           <VoiceBriefCard />

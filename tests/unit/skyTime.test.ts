@@ -33,7 +33,7 @@ describe('skyTime', () => {
       now: new Date('2026-12-01T14:11:00Z'),
     });
 
-    expect(sky.localTimeLabel).toBe('19:41');
+    expect(sky.localTimeLabel).toBe('7:41 PM');
   });
 
   it('formats forecast timestamps consistently across server and browser time zones', () => {

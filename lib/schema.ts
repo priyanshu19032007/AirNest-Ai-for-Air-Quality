@@ -3,7 +3,32 @@ import { z } from 'zod';
 export const AqiTierSchema = z.enum(['good', 'moderate', 'unhealthy', 'hazardous']);
 export type AqiTier = z.infer<typeof AqiTierSchema>;
 
-export const LocaleSchema = z.enum(['en', 'hi', 'hinglish']);
+export const LocaleSchema = z.enum([
+  'en',
+  'as',
+  'bn',
+  'brx',
+  'doi',
+  'gu',
+  'hi',
+  'kn',
+  'ks',
+  'kok',
+  'mai',
+  'ml',
+  'mni',
+  'mr',
+  'ne',
+  'or',
+  'pa',
+  'sa',
+  'sat',
+  'sd',
+  'ta',
+  'te',
+  'ur',
+  'hinglish',
+]);
 export type Locale = z.infer<typeof LocaleSchema>;
 
 export const HouseholdMemberSchema = z.enum(['kids', 'elderly', 'pregnant', 'asthma', 'pets']);

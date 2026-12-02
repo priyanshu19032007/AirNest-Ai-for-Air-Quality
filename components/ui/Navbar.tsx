@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { triggerOnboardingTourRestart } from '@/hooks/useOnboardingTour';
-import { LOCALE_LABELS } from '@/lib/i18n';
+import { LOCALE_LABELS, NAVIGATION_LABELS, SUPPORTED_LOCALES } from '@/lib/i18n';
 import type { Locale } from '@/lib/schema';
 import { useAirStore } from '@/store/useAir';
 import { useProfileStore } from '@/store/useProfile';
@@ -33,6 +33,7 @@ export function Navbar() {
   const setLocationModalOpen = useAirStore((s) => s.setLocationModalOpen);
 
   const locale = useProfileStore((s) => s.locale);
+  const navText = NAVIGATION_LABELS[locale];
   const setLocale = useProfileStore((s) => s.setLocale);
   const theme = useProfileStore((s) => s.theme);
   const toggleTheme = useProfileStore((s) => s.toggleTheme);
@@ -63,12 +64,12 @@ export function Navbar() {
   }, []);
 
   const navLinks = [
-    { href: '#hero', label: t('air'), icon: Wind },
-    { href: '#daily-toolkit', label: 'Daily', icon: CalendarClock },
-    { href: '#dose-meter', label: 'Dose', icon: Activity },
-    { href: '#home-twin', label: 'Twin', icon: Users },
-    { href: '#smog-replay', label: 'Replay', icon: FlaskConical },
-    { href: '#assistant-section', label: t('assistant'), icon: Bot },
+    { href: '#hero', label: navText.air, icon: Wind },
+    { href: '#daily-toolkit', label: navText.daily, icon: CalendarClock },
+    { href: '#dose-meter', label: navText.dose, icon: Activity },
+    { href: '#home-twin', label: navText.twin, icon: Users },
+    { href: '#smog-replay', label: navText.replay, icon: FlaskConical },
+    { href: '#assistant-section', label: navText.assistant, icon: Bot },
   ];
 
   const isLocating = detectingLocation || loading;
@@ -89,7 +90,7 @@ export function Navbar() {
           <div className="relative z-10 flex min-w-0 shrink-0 items-center gap-1 min-[375px]:gap-2">
             <Link
               href="/"
-              className="flex min-h-[44px] items-center gap-1.5 rounded-full px-1 sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] sm:px-2"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--aqi-badge-bg)] text-[var(--aqi-accent)] shadow-inner sm:h-8 sm:w-8">
                 <Wind className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -105,7 +106,10 @@ export function Navbar() {
             </span>
           </div>
 
-          <nav aria-label="Primary Navigation" className="relative z-10 hidden min-w-0 items-center gap-0.5 lg:flex">
+          <nav
+            aria-label="Primary Navigation"
+            className="relative z-10 hidden min-w-0 items-center gap-0.5 lg:flex"
+          >
             {navLinks.map((item) =>
               item.href === '#assistant-section' ? (
                 <button
@@ -130,7 +134,7 @@ export function Navbar() {
               href="/brief"
               className="min-h-[40px] whitespace-nowrap rounded-full px-2 py-2 text-xs font-medium text-[var(--aqi-accent)] transition hover:bg-white/10 xl:px-2.5"
             >
-              Brief
+              {navText.brief}
             </Link>
           </nav>
 
@@ -153,29 +157,23 @@ export function Navbar() {
               </span>
             </button>
 
-            {/* Locale Switcher: inline on sm+, accessible in Preferences menu on phones */}
-            <div
-              role="group"
-              aria-label="Language Switcher"
-              className="hidden items-center rounded-full bg-white/10 p-0.5 sm:flex"
-            >
-              {(['en', 'hi', 'hinglish'] as Locale[]).map((loc) => (
-                <button
-                  key={loc}
-                  type="button"
-                  onClick={() => setLocale(loc)}
-                  aria-pressed={locale === loc}
-                  className={clsx(
-                    'min-h-[36px] rounded-full px-2 text-[11px] font-semibold transition xl:px-2.5',
-                    locale === loc
-                      ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] shadow-sm'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
-                  )}
-                >
-                  {LOCALE_LABELS[loc].label}
-                </button>
-              ))}
-            </div>
+            <label className="hidden sm:block">
+              <span className="sr-only">Site language</span>
+              <select
+                aria-label="Site language"
+                title="Some language labels are AI drafts; detailed page copy may still be English."
+                value={locale}
+                onChange={(event) => setLocale(event.target.value as Locale)}
+                className="min-h-[40px] max-w-[132px] rounded-full border border-white/10 bg-slate-900/80 px-3 text-xs font-semibold text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+              >
+                {SUPPORTED_LOCALES.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {LOCALE_LABELS[loc].native}
+                    {loc === 'hinglish' ? '' : ` · ${loc.toUpperCase()}`}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             {/* Light / Dark Mode Toggle */}
             <button
@@ -226,30 +224,31 @@ export function Navbar() {
                   </div>
 
                   <div className="mb-3 sm:hidden">
-                    <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
                       Language
+                      <select
+                        aria-label="Site language"
+                        title="Some language labels are AI drafts; detailed page copy may still be English."
+                        value={locale}
+                        onChange={(event) => setLocale(event.target.value as Locale)}
+                        className="mt-1 min-h-10 w-full rounded-xl border border-white/10 bg-slate-900/80 px-3 text-sm text-[var(--text-primary)]"
+                      >
+                        {SUPPORTED_LOCALES.map((loc) => (
+                          <option key={loc} value={loc}>
+                            {LOCALE_LABELS[loc].native}
+                            {loc === 'hinglish' ? '' : ` · ${loc.toUpperCase()}`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="mt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">
+                      Some translations are drafts; review safety guidance carefully.
                     </p>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(['en', 'hi', 'hinglish'] as Locale[]).map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          onClick={() => setLocale(loc)}
-                          aria-pressed={locale === loc}
-                          className={clsx(
-                            'min-h-[36px] rounded-xl text-xs font-medium transition',
-                            locale === loc
-                              ? 'bg-[var(--aqi-badge-bg)] text-[var(--text-primary)] ring-1 ring-[var(--aqi-accent)]'
-                              : 'bg-white/10 text-[var(--text-secondary)]',
-                          )}
-                        >
-                          {LOCALE_LABELS[loc].label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
-                  <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">Text Size</p>
+                  <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                    Text Size
+                  </p>
                   <div className="mb-3 grid grid-cols-3 gap-1.5">
                     {(['normal', 'large', 'xl'] as const).map((sz) => (
                       <button
@@ -301,11 +300,11 @@ export function Navbar() {
         >
           <span aria-hidden="true" className="liquid-refraction-rim" />
           {[
-            { href: '#hero', label: 'Air', icon: Wind },
-            { href: '#daily-toolkit', label: 'Daily', icon: CalendarClock },
-            { href: '#indoor-lab', label: 'Lab', icon: FlaskConical },
-            { href: '#simulator', label: 'Impact', icon: Activity },
-            { href: '#assistant-section', label: 'AI', icon: Bot },
+            { href: '#hero', label: navText.air, icon: Wind },
+            { href: '#daily-toolkit', label: navText.daily, icon: CalendarClock },
+            { href: '#indoor-lab', label: t('lab'), icon: FlaskConical },
+            { href: '#simulator', label: t('simulator'), icon: Activity },
+            { href: '#assistant-section', label: navText.assistant, icon: Bot },
           ].map((item) => {
             const Icon = item.icon;
             if (item.href === '#assistant-section') {

@@ -8,11 +8,35 @@ import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
 import { useAirStore } from '@/store/useAir';
 import { useDailyStore } from '@/store/useDaily';
 import { useProfileStore } from '@/store/useProfile';
+import { DRAFT_UI_LABELS } from '@/lib/i18n';
+
+function getClockParts(time24: string) {
+  const [rawHour, minute = '00'] = time24.split(':');
+  const hour24 = Number(rawHour);
+  if (!Number.isInteger(hour24) || hour24 < 0 || hour24 > 23) {
+    return { hour: '7', minute: '30', period: 'AM' as const };
+  }
+  return {
+    hour: String(hour24 % 12 || 12),
+    minute,
+    period: hour24 >= 12 ? ('PM' as const) : ('AM' as const),
+  };
+}
+
+function toClockTime(hour12: string, minute: string, period: 'AM' | 'PM'): string | null {
+  const hour = Number(hour12);
+  const minutes = Number(minute);
+  if (!Number.isInteger(hour) || hour < 1 || hour > 12) return null;
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 59) return null;
+  const hour24 = (hour % 12) + (period === 'PM' ? 12 : 0);
+  return `${String(hour24).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
 
 export function DailyAlertCard() {
   const snapshot = useAirStore((s) => s.snapshot);
   const profile = useProfileStore((s) => s.profile);
   const locale = useProfileStore((s) => s.locale);
+  const copy = DRAFT_UI_LABELS[locale];
 
   const alertNotifyEnabled = useDailyStore((s) => s.alertNotifyEnabled);
   const alertNotifyTime = useDailyStore((s) => s.alertNotifyTime);
@@ -30,6 +54,8 @@ export function DailyAlertCard() {
     () => buildDailyAlertMessage(snapshot, profile, locale),
     [snapshot, profile, locale],
   );
+  const clockParts = getClockParts(alertNotifyTime);
+  const formattedAlertTime = `${clockParts.hour}:${clockParts.minute} ${clockParts.period}`;
 
   useEffect(() => {
     const supported = typeof window !== 'undefined' && 'Notification' in window;
@@ -63,7 +89,7 @@ export function DailyAlertCard() {
             body: `AQI ${alert.usAqi} (${alert.categoryLabel}). ${alert.kidsAdvice}`,
           });
           markNotifiedToday();
-          setNotifyHint(`Alert sent for ${alertNotifyTime}.`);
+          setNotifyHint(`Alert sent for ${formattedAlertTime}.`);
         } catch {
           setNotifyHint(
             'Could not show the alert. Check notification settings and keep AirNest open.',
@@ -87,6 +113,7 @@ export function DailyAlertCard() {
     alertNotifyEnabled,
     notifyPermission,
     alertNotifyTime,
+    formattedAlertTime,
     alert,
     lastNotifiedDateKey,
     markNotifiedToday,
@@ -125,8 +152,8 @@ export function DailyAlertCard() {
       setAlertNotifyEnabled(true);
       setNotifyHint(
         locale === 'hi'
-          ? `यह टैब खुला रहने पर ${alertNotifyTime} बजे सूचना दी जाएगी।`
-          : `Reminder set for ${alertNotifyTime}. Keep AirNest open in a browser tab.`,
+          ? `यह टैब खुला रहने पर ${formattedAlertTime} बजे सूचना दी जाएगी।`
+          : `Reminder set for ${formattedAlertTime}. Keep AirNest open in a browser tab.`,
       );
     } else {
       setAlertNotifyEnabled(false);
@@ -146,7 +173,7 @@ export function DailyAlertCard() {
         : 'border-rose-400/40 bg-rose-500/15 text-rose-700 dark:text-rose-200';
 
   return (
-    <GlassCard className="flex h-full flex-col justify-between p-4 sm:p-6">
+    <GlassCard className="p-4 sm:p-5">
       <div>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -154,11 +181,7 @@ export function DailyAlertCard() {
               D1 · Daily Alert Message
             </p>
             <h3 className="mt-1 font-serif text-xl text-[var(--text-primary)]">
-              {locale === 'hi'
-                ? 'सुबह का एयर अलर्ट'
-                : locale === 'hinglish'
-                  ? 'Morning Air Alert'
-                  : 'Morning Air Alert'}
+              {copy.alertTitle}
             </h3>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-border)] bg-white/10 px-3 py-1 text-xs font-semibold text-[var(--text-primary)]">
@@ -218,17 +241,73 @@ export function DailyAlertCard() {
         {notifySupported && (
           <div className="rounded-2xl border border-[var(--glass-border)] bg-black/5 p-3 dark:bg-white/5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
                 <Bell className="h-4 w-4 text-[var(--aqi-accent)]" aria-hidden="true" />
                 <span>Local reminder:</span>
-                <input
-                  type="time"
-                  value={alertNotifyTime}
-                  onChange={(e) => setAlertNotifyTime(e.target.value)}
+                <div
+                  role="group"
                   aria-label="Daily morning alert notification time"
-                  className="min-h-[44px] rounded-xl border border-[var(--glass-border)] bg-transparent px-2 text-xs font-semibold text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
-                />
-              </label>
+                  className="flex items-center gap-1.5"
+                >
+                  <select
+                    aria-label="Alert hour"
+                    value={clockParts.hour}
+                    onChange={(event) => {
+                      const nextTime = toClockTime(
+                        event.target.value,
+                        clockParts.minute,
+                        clockParts.period,
+                      );
+                      if (nextTime) setAlertNotifyTime(nextTime);
+                    }}
+                    className="min-h-10 rounded-lg border border-[var(--glass-border)] bg-transparent px-2 text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
+                      <option key={hour} value={hour}>
+                        {hour}
+                      </option>
+                    ))}
+                  </select>
+                  <span aria-hidden="true">:</span>
+                  <select
+                    aria-label="Alert minute"
+                    value={clockParts.minute}
+                    onChange={(event) => {
+                      const nextTime = toClockTime(
+                        clockParts.hour,
+                        event.target.value,
+                        clockParts.period,
+                      );
+                      if (nextTime) setAlertNotifyTime(nextTime);
+                    }}
+                    className="min-h-10 rounded-lg border border-[var(--glass-border)] bg-transparent px-2 text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    {Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0')).map(
+                      (minute) => (
+                        <option key={minute} value={minute}>
+                          {minute}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  <select
+                    aria-label="Alert AM or PM"
+                    value={clockParts.period}
+                    onChange={(event) => {
+                      const nextTime = toClockTime(
+                        clockParts.hour,
+                        clockParts.minute,
+                        event.target.value as 'AM' | 'PM',
+                      );
+                      if (nextTime) setAlertNotifyTime(nextTime);
+                    }}
+                    className="min-h-10 rounded-lg border border-[var(--glass-border)] bg-transparent px-2 text-xs font-semibold text-[var(--text-primary)]"
+                  >
+                    <option>AM</option>
+                    <option>PM</option>
+                  </select>
+                </div>
+              </div>
 
               <button
                 type="button"

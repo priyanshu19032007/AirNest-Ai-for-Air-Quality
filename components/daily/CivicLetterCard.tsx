@@ -76,7 +76,8 @@ export function CivicLetterCard() {
               School / Society Letter
             </h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Uses only {snapshot.location.name} AQI ({Math.round(snapshot.current.usAqi)}) &amp; date
+              Uses only {snapshot.location.name} AQI ({Math.round(snapshot.current.usAqi)}) &amp;
+              date
             </p>
           </div>
         </div>
@@ -134,7 +135,7 @@ export function CivicLetterCard() {
           >
             {LETTER_ASK_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>
-                {opt.label[locale] ?? opt.label.en}
+                {locale === 'hi' || locale === 'hinglish' ? opt.label[locale] : opt.label.en}
               </option>
             ))}
           </select>

@@ -8,6 +8,7 @@ import { getTtsVoices, speakText, type SpeechPlayback } from '@/lib/speech';
 import { useAirStore } from '@/store/useAir';
 import { useDailyStore } from '@/store/useDaily';
 import { useProfileStore } from '@/store/useProfile';
+import { DRAFT_UI_LABELS } from '@/lib/i18n';
 
 const LANG_OPTIONS: Array<{ id: VoiceBriefLang; label: string }> = [
   { id: 'hi', label: 'हिंदी' },
@@ -18,6 +19,8 @@ const LANG_OPTIONS: Array<{ id: VoiceBriefLang; label: string }> = [
 export function VoiceBriefCard() {
   const snapshot = useAirStore((s) => s.snapshot);
   const profile = useProfileStore((s) => s.profile);
+  const locale = useProfileStore((s) => s.locale);
+  const copy = DRAFT_UI_LABELS[locale];
   const voiceLang = useDailyStore((s) => s.voiceLang);
   const setVoiceLang = useDailyStore((s) => s.setVoiceLang);
 
@@ -118,12 +121,12 @@ export function VoiceBriefCard() {
   const canSpeakSelectedLang = voice !== undefined;
 
   return (
-    <GlassCard className="flex h-full flex-col justify-between p-4 sm:p-6">
+    <GlassCard className="p-4 sm:p-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           D3 · Voice Brief (&lt;20s)
         </p>
-        <h3 className="mt-1 font-serif text-xl text-[var(--text-primary)]">Audio Summary</h3>
+        <h3 className="mt-1 font-serif text-xl text-[var(--text-primary)]">{copy.voiceTitle}</h3>
 
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Voice brief language">
           {LANG_OPTIONS.map((opt) => (

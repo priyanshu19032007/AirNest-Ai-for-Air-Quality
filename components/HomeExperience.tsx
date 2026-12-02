@@ -36,10 +36,9 @@ const InhaledDoseSection = dynamic(
   { loading: () => <ModuleSkeleton label="Family Inhaled Dose Meter" /> },
 );
 
-const HomeTwin = dynamic(
-  () => import('@/components/home/HomeTwin').then((m) => m.HomeTwin),
-  { loading: () => <ModuleSkeleton label="Home Air Twin" /> },
-);
+const HomeTwin = dynamic(() => import('@/components/home/HomeTwin').then((m) => m.HomeTwin), {
+  loading: () => <ModuleSkeleton label="Home Air Twin" />,
+});
 
 const RoutineSection = dynamic(
   () => import('@/components/sections/RoutineSection').then((m) => m.RoutineSection),
@@ -61,13 +60,9 @@ const SmogReplaySection = dynamic(
   { loading: () => <ModuleSkeleton label="Smog Replay" /> },
 );
 
-const CalendarShieldSection = dynamic(
-  () => import('@/components/signature/CalendarShieldSection').then((m) => m.CalendarShieldSection),
-  { loading: () => <ModuleSkeleton label="Calendar Shield" /> },
-);
-
 const ImpactSimulatorSection = dynamic(
-  () => import('@/components/sections/ImpactSimulatorSection').then((m) => m.ImpactSimulatorSection),
+  () =>
+    import('@/components/sections/ImpactSimulatorSection').then((m) => m.ImpactSimulatorSection),
   { loading: () => <ModuleSkeleton label="Impact Simulator" /> },
 );
 
@@ -81,8 +76,8 @@ const CommunitySection = dynamic(
   { loading: () => <ModuleSkeleton label="Community Mode" /> },
 );
 
-const PitchSection = dynamic(
-  () => import('@/components/sections/PitchSection').then((m) => m.PitchSection),
+const PitchSection = dynamic(() =>
+  import('@/components/sections/PitchSection').then((m) => m.PitchSection),
 );
 
 const OnboardingTourOverlay = dynamic(
@@ -153,55 +148,51 @@ export function HomeExperience() {
 
         {/* Below-the-Fold Lazy-Loaded Responsive Sections (Each handles its own max-w-7xl padding cleanly) */}
         <div className="grid grid-cols-1 gap-4 pb-24 sm:gap-6 md:pb-12">
-            <ErrorBoundary fallbackTitle="Daily Air Action Toolkit Unavailable">
-              <DailyToolkitSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Daily Air Action Toolkit Unavailable">
+            <DailyToolkitSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
-              <OnboardingSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
+            <OnboardingSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Home Air Twin Unavailable">
-              <HomeTwin />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Home Air Twin Unavailable">
+            <HomeTwin />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Clean-Air Routine Unavailable">
-              <RoutineSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Clean-Air Routine Unavailable">
+            <RoutineSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Inhaled Dose Meter Unavailable">
-              <InhaledDoseSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Inhaled Dose Meter Unavailable">
+            <InhaledDoseSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Indoor Air Lab Unavailable">
-              <IndoorLabSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Indoor Air Lab Unavailable">
+            <IndoorLabSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Greener Swaps Unavailable">
-              <SwapsSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Greener Swaps Unavailable">
+            <SwapsSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Smog Replay Unavailable">
-              <SmogReplaySection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Smog Replay Unavailable">
+            <SmogReplaySection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Calendar Auto-Shield Unavailable">
-              <CalendarShieldSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Impact Simulator Unavailable">
+            <ImpactSimulatorSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Impact Simulator Unavailable">
-              <ImpactSimulatorSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Mohalla Mesh Unavailable">
+            <MohallaMeshSection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Mohalla Mesh Unavailable">
-              <MohallaMeshSection />
-            </ErrorBoundary>
+          <ErrorBoundary fallbackTitle="Community Mode Unavailable">
+            <CommunitySection />
+          </ErrorBoundary>
 
-            <ErrorBoundary fallbackTitle="Community Mode Unavailable">
-              <CommunitySection />
-            </ErrorBoundary>
-
-            <PitchSection />
+          <PitchSection />
         </div>
       </main>
 

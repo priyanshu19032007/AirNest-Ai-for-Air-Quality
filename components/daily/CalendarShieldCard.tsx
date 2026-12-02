@@ -7,10 +7,12 @@ import { analyzeIcsForAirClashes, buildSampleFamilyIcs } from '@/lib/daily/calen
 import { buildManualEventIcs } from '@/lib/icsShield';
 import { useAirStore } from '@/store/useAir';
 import { useProfileStore } from '@/store/useProfile';
+import { DRAFT_UI_LABELS } from '@/lib/i18n';
 
 export function CalendarShieldCard() {
   const snapshot = useAirStore((s) => s.snapshot);
   const locale = useProfileStore((s) => s.locale);
+  const copy = DRAFT_UI_LABELS[locale];
 
   const [icsSource, setIcsSource] = useState<string>('');
   const [fileName, setFileName] = useState<string | null>(null);
@@ -18,7 +20,10 @@ export function CalendarShieldCard() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [manualCheckOpen, setManualCheckOpen] = useState(false);
   const [manualEventTitle, setManualEventTitle] = useState('Outdoor activity');
-  const [manualEventTime, setManualEventTime] = useState('');
+  const [manualEventDate, setManualEventDate] = useState('');
+  const [manualEventHour, setManualEventHour] = useState('');
+  const [manualEventMinute, setManualEventMinute] = useState('');
+  const [manualEventPeriod, setManualEventPeriod] = useState<'AM' | 'PM'>('AM');
 
   const result = useMemo(() => {
     if (!icsSource) return null;
@@ -61,12 +66,33 @@ export function CalendarShieldCard() {
 
   const handleManualCheck = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const start = new Date(manualEventTime);
+    const [year, month, day] = manualEventDate.split('-').map(Number);
+    const hour = Number(manualEventHour);
+    const minute = Number(manualEventMinute);
     const now = Date.now();
     const title = manualEventTitle.trim();
 
-    if (!title || !manualEventTime || Number.isNaN(start.getTime())) {
-      setUploadError('Enter an event name and date and time.');
+    if (
+      !title ||
+      !year ||
+      !month ||
+      !day ||
+      !manualEventHour ||
+      !manualEventMinute ||
+      !Number.isInteger(hour) ||
+      hour < 1 ||
+      hour > 12 ||
+      !Number.isInteger(minute) ||
+      minute < 0 ||
+      minute > 59
+    ) {
+      setUploadError('Enter an event name, date, and valid 12-hour time.');
+      return;
+    }
+    const localHour = (hour % 12) + (manualEventPeriod === 'PM' ? 12 : 0);
+    const start = new Date(year, month - 1, day, localHour, minute);
+    if (start.getFullYear() !== year || start.getMonth() !== month - 1 || start.getDate() !== day) {
+      setUploadError('Choose a valid calendar date.');
       return;
     }
     if (start.getTime() < now || start.getTime() > now + 48 * 60 * 60_000) {
@@ -92,14 +118,12 @@ export function CalendarShieldCard() {
   };
 
   return (
-    <GlassCard className="flex h-full flex-col justify-between p-4 sm:p-6">
+    <GlassCard className="p-4 sm:p-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           D4 · Calendar Auto-Shield (48h)
         </p>
-        <h3 className="mt-1 font-serif text-xl text-[var(--text-primary)]">
-          48h Outdoor Clash Check
-        </h3>
+        <h3 className="mt-1 font-serif text-xl text-[var(--text-primary)]">{copy.calendarTitle}</h3>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
           An <code>.ics</code> file is a calendar export. In your calendar app, choose Export or
           Save as iCalendar, then upload the <code>.ics</code> file here. If the export is a ZIP,
@@ -142,7 +166,7 @@ export function CalendarShieldCard() {
           {manualCheckOpen && (
             <form
               onSubmit={handleManualCheck}
-              className="mt-2 grid gap-2 rounded-2xl border border-[var(--glass-border)] bg-black/5 p-3 dark:bg-white/5 sm:grid-cols-[1fr_1fr_auto]"
+              className="mt-2 grid grid-cols-1 gap-3 rounded-2xl border border-[var(--glass-border)] bg-black/5 p-3 dark:bg-white/5 md:grid-cols-2"
               data-testid="d4-manual-check-form"
             >
               <label className="text-xs font-medium text-[var(--text-secondary)]">
@@ -158,17 +182,51 @@ export function CalendarShieldCard() {
               </label>
               <label className="text-xs font-medium text-[var(--text-secondary)]">
                 Event date and time (your device’s local time)
-                <input
-                  type="datetime-local"
-                  value={manualEventTime}
-                  onChange={(event) => setManualEventTime(event.target.value)}
-                  required
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--glass-border)] bg-transparent px-3 text-sm text-[var(--text-primary)]"
-                />
+                <span className="mt-1 grid grid-cols-[minmax(0,1.3fr)_minmax(3.5rem,0.7fr)_minmax(3.5rem,0.7fr)_auto] gap-1.5">
+                  <input
+                    type="date"
+                    value={manualEventDate}
+                    onChange={(event) => setManualEventDate(event.target.value)}
+                    required
+                    aria-label="Event date"
+                    className="min-h-[44px] min-w-0 rounded-xl border border-[var(--glass-border)] bg-transparent px-2 text-sm text-[var(--text-primary)]"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    max="12"
+                    value={manualEventHour}
+                    onChange={(event) => setManualEventHour(event.target.value)}
+                    required
+                    aria-label="Event hour"
+                    placeholder="HH"
+                    className="min-h-[44px] min-w-0 rounded-xl border border-[var(--glass-border)] bg-transparent px-2 text-sm text-[var(--text-primary)]"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="59"
+                    value={manualEventMinute}
+                    onChange={(event) => setManualEventMinute(event.target.value)}
+                    required
+                    aria-label="Event minute"
+                    placeholder="MM"
+                    className="min-h-[44px] min-w-0 rounded-xl border border-[var(--glass-border)] bg-transparent px-2 text-sm text-[var(--text-primary)]"
+                  />
+                  <select
+                    value={manualEventPeriod}
+                    onChange={(event) => setManualEventPeriod(event.target.value as 'AM' | 'PM')}
+                    aria-label="AM or PM"
+                    className="min-h-[44px] rounded-xl border border-[var(--glass-border)] bg-transparent px-2 text-sm text-[var(--text-primary)]"
+                  >
+                    <option>AM</option>
+                    <option>PM</option>
+                  </select>
+                </span>
               </label>
               <button
                 type="submit"
-                className="min-h-[44px] self-end rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
+                className="min-h-[44px] rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)] md:col-span-2 md:justify-self-end"
               >
                 Check time
               </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import {
@@ -11,7 +11,6 @@ import {
   Gamepad2,
   PhoneCall,
   Plus,
-  RefreshCw,
   ShieldCheck,
   Trash2,
   Trophy,
@@ -19,7 +18,9 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useProfileStore } from '@/store/useProfile';
+import { useDailyStore } from '@/store/useDaily';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { DRAFT_UI_LABELS } from '@/lib/i18n';
 
 const KID_MISSIONS = [
   {
@@ -77,29 +78,48 @@ export function CommunitySection() {
   const {
     communityGroupCode,
     communityAlias,
+    communityMembers,
     cleanAirPoints,
-    streakDays,
     airHeroMode,
     completedHeroMissions,
     customHelplines,
     setCommunityGroupCode,
     setCommunityAlias,
+    addCommunityMember,
+    removeCommunityMember,
     toggleAirHeroMode,
     toggleHeroMission,
     addCustomHelpline,
     removeCustomHelpline,
   } = useProfileStore();
+  const streakDays = useDailyStore((s) => s.streak);
+  const locale = useProfileStore((s) => s.locale);
+  const copy = DRAFT_UI_LABELS[locale];
 
   const [joinCodeInput, setJoinCodeInput] = useState(communityGroupCode);
+  const [familyNameInput, setFamilyNameInput] = useState(communityAlias);
+  const [memberName, setMemberName] = useState('');
+  const [memberPoints, setMemberPoints] = useState('');
+  const [memberStreak, setMemberStreak] = useState('');
   const [helplineName, setHelplineName] = useState('');
   const [helplinePhone, setHelplinePhone] = useState('');
-  const [showCommunityDetails, setShowCommunityDetails] = useState(false);
+  const [showCommunityDetails, setShowCommunityDetails] = useState(!communityGroupCode);
+  const [communityNotice, setCommunityNotice] = useState('');
 
+  useEffect(() => {
+    setJoinCodeInput(communityGroupCode);
+  }, [communityGroupCode]);
+
+  const hasCommunity = Boolean(communityGroupCode.trim() && communityAlias.trim());
   const leaderboard = [
-    { name: 'Sharma Family · Block C-42', points: 420, streak: 9 },
-    { name: 'Sunrise RWA Wing B', points: 365, streak: 7 },
-    { name: `${communityAlias} (You)`, points: cleanAirPoints, streak: streakDays, isYou: true },
-    { name: 'Iyer Family', points: 115, streak: 3 },
+    ...communityMembers.map((member) => ({ ...member, isYou: false })),
+    {
+      id: 'you',
+      name: `${communityAlias} (You)`,
+      points: cleanAirPoints,
+      streak: streakDays,
+      isYou: true,
+    },
   ].sort((a, b) => b.points - a.points);
 
   const badges = [
@@ -121,9 +141,55 @@ export function CommunitySection() {
   ];
 
   const handleGenerateCode = () => {
+    const alias = familyNameInput.trim();
+    if (!alias) {
+      setCommunityNotice('Enter your family or user name before creating a group.');
+      return;
+    }
+    setCommunityAlias(alias);
     const code = `NEST-${Math.floor(100 + Math.random() * 899)}`;
     setCommunityGroupCode(code);
     setJoinCodeInput(code);
+    setCommunityNotice('Group created and saved on this device.');
+  };
+
+  const handleJoinGroup = () => {
+    const alias = familyNameInput.trim();
+    if (!alias || !joinCodeInput.trim()) {
+      setCommunityNotice('Enter your name and a group code to join.');
+      return;
+    }
+    setCommunityAlias(alias);
+    setCommunityGroupCode(joinCodeInput.trim().toUpperCase());
+    setCommunityNotice('Group code saved on this device.');
+  };
+
+  const handleAddMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = memberName.trim();
+    const points = Number(memberPoints);
+    const streak = Number(memberStreak);
+    if (
+      !name ||
+      !memberPoints.trim() ||
+      !memberStreak.trim() ||
+      !Number.isInteger(points) ||
+      points < 0 ||
+      !Number.isInteger(streak) ||
+      streak < 0
+    ) {
+      setCommunityNotice('Enter a member name and non-negative whole-number points and streak.');
+      return;
+    }
+    if (name.toLowerCase() === communityAlias.trim().toLowerCase()) {
+      setCommunityNotice('Your name is already synced from the daily checklist.');
+      return;
+    }
+    addCommunityMember({ name, points, streak });
+    setMemberName('');
+    setMemberPoints('');
+    setMemberStreak('');
+    setCommunityNotice(`${name} added to this device’s group list.`);
   };
 
   const handleAddHelpline = (e: React.FormEvent) => {
@@ -152,15 +218,15 @@ export function CommunitySection() {
     'border border-slate-200/90 bg-slate-50/95 text-slate-800 shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100';
 
   return (
-    <section id="community" className="scroll-reveal py-16">
+    <section id="community" className="scroll-reveal py-8">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-base font-semibold uppercase tracking-wide text-[var(--aqi-accent)]">
               {t('eyebrow')}
             </p>
             <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-4xl">
-              {t('title')}
+              {copy.communityTitle}
             </h2>
             <p className="mt-2 max-w-2xl text-base text-[var(--text-secondary)]">{t('subtitle')}</p>
           </div>
@@ -192,60 +258,123 @@ export function CommunitySection() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
           {/* Colony Summary + Weekly Leaderboard */}
-          <GlassCard variant="elevated" className={`${cardSurface} p-6 sm:p-8 lg:col-span-6`}>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <GlassCard variant="elevated" className={`${cardSurface} p-4 sm:p-5 lg:col-span-6`}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Users className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />
                 <h3 className="text-xl font-semibold text-slate-900 dark:text-white">
                   Group:{' '}
                   <span className="text-teal-700 dark:text-[var(--aqi-accent)]">
-                    {communityGroupCode}
+                    {hasCommunity ? communityGroupCode : 'Not set up'}
                   </span>
                 </h3>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1.5 text-base font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
                 <Flame className="h-4 w-4" /> {streakDays}-day streak
               </span>
             </div>
 
-            <h4 className="mb-3 flex items-center gap-2 text-base font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
-              <Trophy className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" /> Weekly
-              Standings
-            </h4>
-            <div className="space-y-2.5">
-              {leaderboard.map((row, idx) => (
-                <div
-                  key={row.name}
-                  className={clsx(
-                    'flex items-center justify-between rounded-2xl border px-4 py-3 text-base',
-                    row.isYou
-                      ? 'border-teal-600 bg-white font-semibold text-slate-900 dark:border-[var(--aqi-accent)] dark:bg-slate-800 dark:text-white'
-                      : 'border-slate-200 bg-white/80 text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200',
-                  )}
-                >
-                  <span>
-                    #{idx + 1} {row.name}
-                  </span>
-                  <span className="font-semibold text-teal-800 dark:text-[var(--aqi-accent)]">
-                    {row.points} pts • {row.streak}d
-                  </span>
+            {hasCommunity ? (
+              <>
+                <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+                  <Trophy className="h-4 w-4 text-teal-700 dark:text-[var(--aqi-accent)]" />
+                  Group Standings
+                </h4>
+                <div className="space-y-2" data-testid="community-members-list">
+                  {leaderboard.map((row, idx) => (
+                    <div
+                      key={row.id}
+                      data-testid={row.isYou ? 'community-own-standing' : undefined}
+                      className={clsx(
+                        'flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm',
+                        row.isYou
+                          ? 'border-teal-600 bg-white font-semibold text-slate-900 dark:border-[var(--aqi-accent)] dark:bg-slate-800 dark:text-white'
+                          : 'border-slate-200 bg-white/80 text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200',
+                      )}
+                    >
+                      <span className="min-w-0 truncate">
+                        #{idx + 1} {row.name}
+                      </span>
+                      <span className="shrink-0 font-semibold text-teal-800 dark:text-[var(--aqi-accent)]">
+                        {row.points} pts · {row.streak}d
+                      </span>
+                      {!row.isYou && (
+                        <button
+                          type="button"
+                          onClick={() => removeCommunityMember(row.id)}
+                          aria-label={`Remove ${row.name} from this device’s group list`}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+
+                <form
+                  onSubmit={handleAddMember}
+                  className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.5fr)_minmax(5rem,0.7fr)_minmax(5rem,0.7fr)_auto]"
+                >
+                  <input
+                    value={memberName}
+                    onChange={(event) => setMemberName(event.target.value)}
+                    aria-label="Group member name"
+                    placeholder="Member name"
+                    maxLength={60}
+                    className="min-h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={memberPoints}
+                    onChange={(event) => setMemberPoints(event.target.value)}
+                    aria-label="Member clean-air points"
+                    placeholder="Points"
+                    className="min-h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={memberStreak}
+                    onChange={(event) => setMemberStreak(event.target.value)}
+                    aria-label="Member checklist streak"
+                    placeholder="Streak"
+                    className="min-h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
+                  >
+                    Add member
+                  </button>
+                </form>
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                  Your points and streak update from today’s checklist. Other member details are
+                  entered here and saved only on this device; a code alone does not sync across
+                  devices.
+                </p>
+              </>
+            ) : (
+              <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                Create a group or enter a code to get started. Your checklist totals will appear
+                here automatically.
+              </p>
+            )}
 
             <button
               type="button"
               aria-expanded={showCommunityDetails}
               onClick={() => setShowCommunityDetails((v) => !v)}
-              className="mt-5 flex min-h-[48px] w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="mt-3 flex min-h-[44px] w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <span>
-                {showCommunityDetails
-                  ? 'Hide Code Editor & Badges'
-                  : 'Edit Group Code & View Badges'}
+                {showCommunityDetails ? 'Hide group settings & badges' : 'Create or join a group'}
               </span>
               {showCommunityDetails ? (
                 <ChevronUp className="h-5 w-5" />
@@ -255,56 +384,64 @@ export function CommunitySection() {
             </button>
 
             {showCommunityDetails && (
-              <div className="mt-5 space-y-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-3 space-y-4 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
                     type="text"
-                    value={communityAlias}
-                    onChange={(e) => setCommunityAlias(e.target.value)}
-                    aria-label="Anonymous family display alias"
-                    placeholder="Family / Flat alias"
-                    className="min-h-[48px] rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                    value={familyNameInput}
+                    onChange={(e) => setFamilyNameInput(e.target.value)}
+                    aria-label="Your family or user name"
+                    placeholder="Your family or user name"
+                    maxLength={60}
+                    className="min-h-10 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                   />
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={joinCodeInput}
                       onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                      aria-label="Colony challenge code"
-                      className="min-h-[48px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                      aria-label="Group code"
+                      placeholder="Group code"
+                      className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                     />
                     <button
                       type="button"
-                      onClick={() => setCommunityGroupCode(joinCodeInput || 'GREEN-NEST-108')}
-                      className="min-h-[48px] rounded-xl bg-slate-900 px-4 text-base font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
+                      onClick={handleJoinGroup}
+                      className="min-h-10 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white dark:bg-[var(--aqi-badge-bg)] dark:text-[var(--aqi-badge-text)]"
                     >
                       Join
                     </button>
                     <button
                       type="button"
                       onClick={handleGenerateCode}
-                      aria-label="Generate new colony code"
-                      className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      aria-label="Create a new group"
+                      className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     >
-                      <RefreshCw className="h-4 w-4" />
+                      <Plus className="h-4 w-4" /> Create
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {communityNotice && (
+                  <p role="status" className="text-sm text-teal-800 dark:text-teal-200">
+                    {communityNotice}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {badges.map((b) => (
                     <div
                       key={b.title}
                       className={clsx(
-                        'rounded-2xl border p-4 text-center',
+                        'rounded-xl border p-3 text-center',
                         b.earned
                           ? 'border-teal-600 bg-white text-slate-900 dark:border-[var(--aqi-accent)] dark:bg-slate-800 dark:text-white'
                           : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400',
                       )}
                     >
-                      <Award className="mx-auto h-6 w-6 text-teal-700 dark:text-[var(--aqi-accent)]" />
-                      <p className="mt-2 text-base font-semibold">{b.title}</p>
-                      <p className="mt-1 text-sm">{b.desc}</p>
+                      <Award className="mx-auto h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />
+                      <p className="mt-1 text-sm font-semibold">{b.title}</p>
+                      <p className="mt-1 text-xs">{b.desc}</p>
                     </div>
                   ))}
                 </div>
@@ -313,9 +450,9 @@ export function CommunitySection() {
           </GlassCard>
 
           {/* Right Column: Kid Air Hero Missions + Local Helplines */}
-          <div className="space-y-6 lg:col-span-6">
+          <div className="space-y-4 lg:col-span-6">
             {airHeroMode && (
-              <GlassCard className={`${cardSurface} p-6 sm:p-8`}>
+              <GlassCard className={`${cardSurface} p-4 sm:p-5`}>
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Gamepad2 className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />
@@ -357,7 +494,7 @@ export function CommunitySection() {
               </GlassCard>
             )}
 
-            <GlassCard className={`${cardSurface} p-6 sm:p-8`}>
+            <GlassCard className={`${cardSurface} p-4 sm:p-5`}>
               <div className="mb-4 flex items-center gap-2">
                 <PhoneCall className="h-5 w-5 text-teal-700 dark:text-[var(--aqi-accent)]" />
                 <h3 className="text-xl font-semibold text-slate-900 dark:text-white">
@@ -410,7 +547,7 @@ export function CommunitySection() {
                 </AnimatePresence>
               </div>
 
-              <form onSubmit={handleAddHelpline} className="mt-5 flex flex-wrap gap-2">
+              <form onSubmit={handleAddHelpline} className="mt-3 flex flex-wrap gap-2">
                 <input
                   type="text"
                   value={helplineName}
@@ -435,8 +572,8 @@ export function CommunitySection() {
                 </button>
               </form>
 
-              <p className="mt-4 flex items-center gap-2 text-base text-slate-700 dark:text-slate-300">
-                <ShieldCheck className="h-5 w-5 shrink-0 text-teal-700 dark:text-[var(--aqi-accent)]" />
+              <p className="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700 dark:text-[var(--aqi-accent)]" />
                 <span>Saved privately on your device without requiring login.</span>
               </p>
             </GlassCard>

@@ -59,12 +59,12 @@ test.describe('AirNest Smoke Suite', () => {
     await page.locator('#swaps').scrollIntoViewIfNeeded();
     await expect(page.locator('#swaps').getByRole('switch')).toHaveCount(2);
 
-    // Verify Smog Replay & Calendar Auto-Shield & Mohalla Mesh render cleanly
+    // Verify Smog Replay, the single Calendar Auto-Shield card, and Mohalla Mesh
     await page.locator('#smog-replay').scrollIntoViewIfNeeded();
     await expect(page.getByRole('heading', { name: 'Smog Replay' })).toBeVisible();
 
-    await page.locator('#calendar-shield').scrollIntoViewIfNeeded();
-    await expect(page.getByRole('heading', { name: 'Calendar Auto-Shield' })).toBeVisible();
+    await page.locator('#daily-toolkit').scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { name: '48h Outdoor Clash Check' })).toHaveCount(1);
 
     await page.locator('#mohalla-mesh').scrollIntoViewIfNeeded();
     await expect(page.getByRole('heading', { name: /Mohalla Mesh/i })).toBeVisible();
@@ -98,10 +98,11 @@ test.describe('AirNest Smoke Suite', () => {
     await removeBtn.click();
     await expect(removeBtn).toHaveCount(0);
 
-    // Switch locale to Hinglish and back to EN
-    await page.getByRole('button', { name: 'Hinglish' }).click();
+    // Switch locale to Hinglish and back to English
+    const siteLanguage = page.getByLabel('Site language').first();
+    await siteLanguage.selectOption('hinglish');
     await expect(page.getByText(/Aapke Aaspaas Ki Hawa/i)).toBeVisible();
-    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await siteLanguage.selectOption('en');
 
     expect(pageErrors).toEqual([]);
   });
@@ -112,7 +113,9 @@ test.describe('AirNest Smoke Suite', () => {
     await page.goto('/brief');
     await expect(page.getByText(/AirNest One-Tap Family Safety Brief/i)).toBeVisible();
     await page.getByRole('button', { name: /GenAI Summary/i }).click();
-    await expect(page.getByText(/GenAI Personalized Daily Summary/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/GenAI Personalized Daily Summary/i)).toBeVisible({
+      timeout: 15000,
+    });
 
     await page.goto('/assistant');
     const input = page.getByRole('textbox', { name: /Ask AirNest AI/i });

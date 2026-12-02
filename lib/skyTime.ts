@@ -74,11 +74,11 @@ export function computeSkyState(params: {
   const minutes = targetDate.getUTCMinutes();
   const hourDecimal = hours + minutes / 60;
 
-  const localTimeLabel = targetDate.toLocaleTimeString('en-GB', {
+  const localTimeLabel = targetDate.toLocaleTimeString('en-US', {
     timeZone: 'UTC',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
-    hourCycle: 'h23',
+    hour12: true,
   });
 
   let phase: SkyPhase = 'day';

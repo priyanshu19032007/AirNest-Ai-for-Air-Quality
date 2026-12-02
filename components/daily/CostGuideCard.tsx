@@ -35,9 +35,7 @@ export function CostGuideCard() {
             <Calculator className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Local Cost Guide
-            </h3>
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">Local Cost Guide</h3>
             <p className="text-xs text-[var(--text-muted)]">
               Enter your local ₹ prices · zero hardcoded brands
             </p>
@@ -72,9 +70,7 @@ export function CostGuideCard() {
                 key={item.spec.id}
                 className={clsx(
                   'rounded-2xl border p-3 transition',
-                  isBest
-                    ? 'border-emerald-400/50 bg-emerald-500/15'
-                    : 'border-white/15 bg-white/5',
+                  isBest ? 'border-emerald-400/50 bg-emerald-500/15' : 'border-white/15 bg-white/5',
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -82,7 +78,9 @@ export function CostGuideCard() {
                     htmlFor={inputId}
                     className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm"
                   >
-                    {item.spec.label[locale] ?? item.spec.label.en}
+                    {locale === 'hi' || locale === 'hinglish'
+                      ? item.spec.label[locale]
+                      : item.spec.label.en}
                   </label>
                   {isBest && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
@@ -109,7 +107,9 @@ export function CostGuideCard() {
                 </div>
 
                 <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-                  {item.spec.benefitNote[locale] ?? item.spec.benefitNote.en}
+                  {locale === 'hi' || locale === 'hinglish'
+                    ? item.spec.benefitNote[locale]
+                    : item.spec.benefitNote.en}
                   {item.benefitPctPer1000 !== null && (
                     <span className="ml-1 font-semibold text-[var(--aqi-accent)]">
                       · {item.benefitPctPer1000}%/₹1k (estimate)

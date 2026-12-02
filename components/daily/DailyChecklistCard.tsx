@@ -7,11 +7,13 @@ import { getLocalDateKey, selectDailyChecklistTasks } from '@/lib/daily/checklis
 import { useAirStore } from '@/store/useAir';
 import { useDailyStore } from '@/store/useDaily';
 import { useProfileStore } from '@/store/useProfile';
+import { DRAFT_UI_LABELS } from '@/lib/i18n';
 
 export function DailyChecklistCard() {
   const snapshot = useAirStore((s) => s.snapshot);
   const profile = useProfileStore((s) => s.profile);
   const locale = useProfileStore((s) => s.locale);
+  const copy = DRAFT_UI_LABELS[locale];
   const cleanAirPoints = useProfileStore((s) => s.cleanAirPoints);
 
   const checklistDateKey = useDailyStore((s) => s.checklistDateKey);
@@ -39,7 +41,7 @@ export function DailyChecklistCard() {
   const completedCount = tasks.filter((t) => activeCompletedIds.includes(t.id)).length;
 
   return (
-    <GlassCard className="flex h-full flex-col justify-between p-4 sm:p-6">
+    <GlassCard className="p-4 sm:p-5">
       <div>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -47,11 +49,7 @@ export function DailyChecklistCard() {
               D2 · Daily Checklist &amp; Streak
             </p>
             <h3 className="mt-1 font-serif text-xl text-[var(--text-primary)]">
-              {locale === 'hi'
-                ? 'आज के 3–5 सुरक्षित कदम'
-                : locale === 'hinglish'
-                  ? 'Aaj Ke Clean-Air Tasks'
-                  : 'Today’s Clean-Air Steps'}
+              {copy.checklistTitle}
             </h3>
           </div>
 
@@ -87,9 +85,7 @@ export function DailyChecklistCard() {
                 role="checkbox"
                 aria-checked={done}
                 data-testid={`d2-task-${task.id}`}
-                onClick={() =>
-                  toggleChecklistTask(task.id, task.points, task.ugHrsSavedEstimate)
-                }
+                onClick={() => toggleChecklistTask(task.id, task.points, task.ugHrsSavedEstimate)}
                 className="flex min-h-[44px] w-full items-start gap-3 rounded-2xl border border-[var(--glass-border)] bg-black/5 px-3 py-2.5 text-left transition hover:bg-black/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)] dark:bg-white/5 dark:hover:bg-white/10"
               >
                 {done ? (

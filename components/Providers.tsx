@@ -38,7 +38,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-text-size', textSize);
     root.setAttribute('data-reduced-motion', String(reducedMotion));
-  }, [aqiTier, theme, textSize, reducedMotion]);
+    root.setAttribute('lang', locale === 'hinglish' ? 'en-IN' : `${locale}-IN`);
+  }, [aqiTier, theme, textSize, reducedMotion, locale]);
 
   // Initial live location + air data hydration & online/offline listeners
   useEffect(() => {
@@ -96,7 +97,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const intlLocale = locale === 'hinglish' ? 'en-IN' : locale;
+  const intlLocale = locale === 'hinglish' ? 'en-IN' : `${locale}-IN`;
 
   return (
     <NextIntlClientProvider

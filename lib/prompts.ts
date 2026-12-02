@@ -159,7 +159,11 @@ export function buildContextualFallbackResponse(params: {
 
   const bestHour = [...hourly.slice(0, 24)].sort((a, b) => a.pm25 - b.pm25)[0];
   const bestWindowLabel = bestHour
-    ? new Date(bestHour.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    ? new Date(bestHour.time).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      })
     : '2:00 PM';
 
   const hasSymptom =
