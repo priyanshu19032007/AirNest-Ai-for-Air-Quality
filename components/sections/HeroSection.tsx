@@ -321,14 +321,14 @@ export function HeroSection() {
                       </button>
                     </div>
 
-                    <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl dark:text-white">
+                    <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
                       {t('title')}
                     </h1>
 
                     <div className="mt-3 flex flex-wrap items-baseline gap-4">
                       <span
                         aria-live="polite"
-                        className="text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl lg:text-7xl dark:text-white"
+                        className="text-6xl font-bold tracking-tight text-slate-900 sm:text-7xl dark:text-white"
                       >
                         {displayAqi}
                       </span>
