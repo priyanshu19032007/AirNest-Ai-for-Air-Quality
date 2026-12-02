@@ -86,7 +86,7 @@ export function CityVoiceSummary({
     try {
       const playback = await speakText(summary, selectedVoice.id, controller.signal);
       speechPlaybackRef.current = playback;
-      playback.audio.addEventListener(
+      playback.addEventListener(
         'ended',
         () => {
           if (speechPlaybackRef.current === playback) {
@@ -96,7 +96,7 @@ export function CityVoiceSummary({
         },
         { once: true },
       );
-      playback.audio.addEventListener(
+      playback.addEventListener(
         'error',
         () => {
           if (speechPlaybackRef.current === playback) {

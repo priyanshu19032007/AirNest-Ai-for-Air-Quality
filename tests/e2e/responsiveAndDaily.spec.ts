@@ -101,6 +101,91 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     ).toBeVisible();
   });
 
+  test('uses browser speech with the selected language when no TTS endpoint is set', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const speechLog: { lang: string; text: string }[] = [];
+      (
+        window as Window & {
+          __airnestSpeechLog?: { lang: string; text: string }[];
+        }
+      ).__airnestSpeechLog = speechLog;
+
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+          getVoices: () => [],
+          speak: (utterance: SpeechSynthesisUtterance) => {
+            speechLog.push({ lang: utterance.lang, text: utterance.text });
+          },
+          cancel: () => {},
+          pause: () => {},
+          resume: () => {},
+        },
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+    await page.waitForTimeout(1500);
+    const languageSelect = page
+      .getByRole('combobox', {
+        name: 'Select an Indian language for the city summary and voice input',
+      })
+      .first();
+    const languageSamples = [
+      { code: 'hi', name: 'Hindi', lang: 'hi-IN' },
+      { code: 'mr', name: 'Marathi', lang: 'mr-IN' },
+      { code: 'en', name: 'English', lang: 'en-IN' },
+    ];
+
+    for (const language of languageSamples) {
+      await languageSelect.selectOption(language.code);
+      await expect(
+        page.getByRole('button', { name: `Read city update aloud in ${language.name}` }).first(),
+      ).toBeVisible();
+      await page
+        .getByRole('button', { name: `Read city update aloud in ${language.name}` })
+        .first()
+        .click();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              (
+                window as Window & { __airnestSpeechLog?: { lang: string; text: string }[] }
+              ).__airnestSpeechLog?.at(-1)?.lang,
+          ),
+        )
+        .toBe(language.lang);
+      await page.getByRole('button', { name: 'Stop reading aloud' }).first().click();
+    }
+
+    await page
+      .getByRole('group', { name: 'Voice brief language' })
+      .getByRole('button', { name: 'मराठी' })
+      .click();
+    await page.getByTestId('d3-play-brief').click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as Window & { __airnestSpeechLog?: { lang: string; text: string }[] }
+            ).__airnestSpeechLog?.at(-1)?.lang,
+        ),
+      )
+      .toBe('mr-IN');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Resume brief' }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+
+    await expect(
+      page.getByText('Language speech is not configured for this deployment.'),
+    ).toHaveCount(0);
+  });
+
   test('scheduled browser alerts fire once after permission is granted', async ({ page }) => {
     await page.addInitScript(() => {
       const notificationLog: { title: string; body: string }[] = [];

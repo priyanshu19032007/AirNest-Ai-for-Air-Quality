@@ -47,7 +47,7 @@ export function VoiceBriefCard() {
     if (speakingState === 'loading') return;
     if (speakingState === 'paused' && playbackRef.current) {
       try {
-        await playbackRef.current.audio.play();
+        await playbackRef.current.play();
         setSpeakingState('speaking');
       } catch (error) {
         setSpeechError(error instanceof Error ? error.message : 'Could not resume audio.');
@@ -65,7 +65,7 @@ export function VoiceBriefCard() {
     try {
       const playback = await speakText(briefText, voice.id, controller.signal);
       playbackRef.current = playback;
-      playback.audio.addEventListener(
+      playback.addEventListener(
         'ended',
         () => {
           if (playbackRef.current === playback) {
@@ -75,7 +75,7 @@ export function VoiceBriefCard() {
         },
         { once: true },
       );
-      playback.audio.addEventListener(
+      playback.addEventListener(
         'error',
         () => {
           if (playbackRef.current === playback) {
@@ -98,7 +98,7 @@ export function VoiceBriefCard() {
   };
 
   const handlePause = () => {
-    playbackRef.current?.audio.pause();
+    playbackRef.current?.pause();
     setSpeakingState('paused');
   };
 

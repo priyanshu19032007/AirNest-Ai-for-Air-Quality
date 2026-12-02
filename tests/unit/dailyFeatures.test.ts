@@ -22,7 +22,7 @@ import {
   formatCityWeatherSummary,
   INDIAN_LANGUAGES,
 } from '@/lib/indianLanguages';
-import { getTtsVoices } from '@/lib/speech';
+import { getTtsLanguage, getTtsVoices } from '@/lib/speech';
 import {
   buildSafeContactHref,
   createHelplineEntry,
@@ -171,6 +171,11 @@ describe('Daily Features D1-D7 pure modules', () => {
     expect(getTtsVoices('sat').map((voice) => voice.id)).toEqual(['facebook/mms-tts-sat']);
     expect(getTtsVoices('sd').map((voice) => voice.id)).toEqual(['facebook/mms-tts-snd']);
     expect(CITY_SUMMARY_LANGUAGES.every(({ code }) => getTtsVoices(code).length > 0)).toBe(true);
+    expect(getTtsLanguage('hi-IN-MadhurNeural')).toBe('hi-IN');
+    expect(getTtsLanguage('mr-IN-ManoharNeural')).toBe('mr-IN');
+    expect(getTtsLanguage('en-IN-NeerjaNeural')).toBe('en-IN');
+    expect(getTtsLanguage('facebook/mms-tts-asm')).toBe('as-IN');
+    expect(getTtsLanguage('gtts:ne')).toBe('ne-IN');
   });
 
   it('D4: parses sample .ics on device and flags >= 1 clash above kids threshold', () => {

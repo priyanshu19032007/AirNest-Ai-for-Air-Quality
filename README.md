@@ -77,9 +77,10 @@ flowchart LR
 
 Start the speech service in another terminal with
 `.\.venv\Scripts\python.exe -m uvicorn tts:app --host 0.0.0.0 --port 8000`. Local development
-uses `http://localhost:8000/tts` by default. For a deployed site, set
-`NEXT_PUBLIC_TTS_API_URL` to a public, reachable speech-service endpoint; a visitor's computer
-cannot use your local TTS server.
+uses browser speech when `NEXT_PUBLIC_TTS_API_URL` is unset. To use the local speech service, set
+`NEXT_PUBLIC_TTS_API_URL=http://localhost:8000/tts` in `.env.local`. For a deployed site, set it
+to a public, reachable speech-service endpoint; a visitor's computer cannot use your local TTS
+server.
 
 ### Option B: Docker (`docker compose`)
 

@@ -1,4 +1,4 @@
-import type { IndianLanguageCode } from '@/lib/indianLanguages';
+import { CITY_SUMMARY_LANGUAGES, type IndianLanguageCode } from '@/lib/indianLanguages';
 
 export type TtsVoiceStyle = 'Male' | 'Female' | 'Default';
 
@@ -66,22 +66,99 @@ const TTS_VOICES: Record<IndianLanguageCode, TtsVoiceOptions> = {
   sd: [{ id: 'facebook/mms-tts-snd', gender: 'Default', name: 'Default Native Voice' }],
 };
 
-function getTtsEndpoint(): string {
-  const configuredEndpoint = process.env.NEXT_PUBLIC_TTS_API_URL?.trim();
-  if (configuredEndpoint) return configuredEndpoint;
-  if (process.env.NODE_ENV === 'development') return 'http://localhost:8000/tts';
-  throw new Error(
-    'Language speech is not configured for this deployment. Set NEXT_PUBLIC_TTS_API_URL to a reachable TTS endpoint.',
-  );
+function getTtsEndpoint(): string | null {
+  return process.env.NEXT_PUBLIC_TTS_API_URL?.trim() || null;
 }
 
+export type SpeechPlaybackEvent = 'ended' | 'error';
+
 export interface SpeechPlayback {
-  audio: HTMLAudioElement;
+  addEventListener(
+    type: SpeechPlaybackEvent,
+    listener: EventListener,
+    options?: AddEventListenerOptions,
+  ): void;
+  play: () => Promise<void>;
+  pause: () => void;
   stop: () => void;
 }
 
+let activeBrowserSpeechStop: (() => void) | null = null;
+
 export function getTtsVoices(language: IndianLanguageCode): TtsVoiceOptions {
   return TTS_VOICES[language];
+}
+
+export function getTtsLanguage(voiceId: string): string {
+  return (
+    CITY_SUMMARY_LANGUAGES.find(({ code }) =>
+      TTS_VOICES[code].some((voice) => voice.id === voiceId),
+    )?.speechLang ?? 'en-IN'
+  );
+}
+
+function speakWithBrowser(text: string, voiceId: string, signal?: AbortSignal): SpeechPlayback {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.speechSynthesis === 'undefined' ||
+    typeof SpeechSynthesisUtterance === 'undefined'
+  ) {
+    throw new Error('Built-in speech is not supported in this browser.');
+  }
+  if (signal?.aborted) {
+    throw new DOMException('Speech playback was cancelled.', 'AbortError');
+  }
+
+  const synthesis = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(text);
+  const languageTag = getTtsLanguage(voiceId);
+  utterance.lang = languageTag;
+  const languageVoice = synthesis
+    .getVoices()
+    .find((voice) => voice.lang.toLowerCase() === languageTag.toLowerCase());
+  if (languageVoice) utterance.voice = languageVoice;
+
+  const events = new EventTarget();
+  let settled = false;
+  const cleanup = () => signal?.removeEventListener('abort', stop);
+  const stop = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    if (activeBrowserSpeechStop === stop) activeBrowserSpeechStop = null;
+    synthesis.cancel();
+  };
+  const finish = (type: SpeechPlaybackEvent) => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    if (activeBrowserSpeechStop === stop) activeBrowserSpeechStop = null;
+    events.dispatchEvent(new Event(type));
+  };
+
+  utterance.addEventListener('end', () => finish('ended'), { once: true });
+  utterance.addEventListener('error', () => finish('error'), { once: true });
+  signal?.addEventListener('abort', stop, { once: true });
+
+  activeBrowserSpeechStop?.();
+  activeBrowserSpeechStop = stop;
+  try {
+    synthesis.speak(utterance);
+  } catch (error) {
+    stop();
+    throw new Error(
+      error instanceof Error
+        ? `Browser speech could not start: ${error.message}`
+        : 'Browser speech could not start.',
+    );
+  }
+
+  return {
+    addEventListener: (type, listener, options) => events.addEventListener(type, listener, options),
+    play: async () => synthesis.resume(),
+    pause: () => synthesis.pause(),
+    stop,
+  };
 }
 
 export async function speakText(
@@ -90,6 +167,8 @@ export async function speakText(
   signal?: AbortSignal,
 ): Promise<SpeechPlayback> {
   const endpoint = getTtsEndpoint();
+  if (!endpoint) return speakWithBrowser(text, voice, signal);
+
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -135,5 +214,10 @@ export async function speakText(
     throw error;
   }
 
-  return { audio, stop: dispose };
+  return {
+    addEventListener: (type, listener, options) => audio.addEventListener(type, listener, options),
+    play: () => audio.play(),
+    pause: () => audio.pause(),
+    stop: dispose,
+  };
 }
