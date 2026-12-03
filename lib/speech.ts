@@ -75,8 +75,8 @@ const VOICE_LOAD_TIMEOUT_MS = 1000;
 const SPEECH_START_DELAY_MS = 50;
 let browserVoiceListenerAttached = false;
 
-function getTtsEndpoint(): string | null {
-  return process.env.NEXT_PUBLIC_TTS_API_URL?.trim() || null;
+function getTtsEndpoint(): string {
+  return process.env.NEXT_PUBLIC_TTS_API_URL?.trim() || '/api/tts';
 }
 
 export type SpeechPlaybackEvent = 'ended' | 'error';
@@ -93,6 +93,8 @@ export interface SpeechPlayback {
 }
 
 let activeBrowserSpeechStop: (() => void) | null = null;
+
+class TtsOfflineError extends Error {}
 
 export function getTtsVoices(language: IndianLanguageCode): TtsVoiceOptions {
   return TTS_VOICES[language];
@@ -220,25 +222,42 @@ async function fetchTtsAudio(
   voice: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
+  const language = getLanguageForVoice(voice);
+  if (!language) throw new Error('The selected speech voice is not supported.');
+
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, voice }),
+      body: JSON.stringify(
+        endpoint === '/api/tts' ? { text, lang: language.code } : { text, voice },
+      ),
       signal,
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error('Cannot reach the TTS server. Start it or check its configured URL.');
+    throw new TtsOfflineError('Cannot reach the speech service.');
   }
 
   if (!response.ok) {
     const detail = await response.text();
+    if (endpoint === '/api/tts' && response.headers.get('x-airnest-tts-offline') === 'true') {
+      throw new TtsOfflineError(detail || 'The speech service is offline.');
+    }
     throw new Error(detail || `The TTS server returned status ${response.status}.`);
   }
 
-  const blob = await response.blob();
+  let blob: Blob;
+  try {
+    blob = await response.blob();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (endpoint === '/api/tts') {
+      throw new TtsOfflineError('The speech service stopped while creating the audio.');
+    }
+    throw error;
+  }
   if (blob.size === 0) throw new Error('The TTS server returned empty audio.');
   return blob;
 }
@@ -268,7 +287,6 @@ function getTtsAudio(endpoint: string, text: string, voice: string, signal?: Abo
 
 export async function prefetchSpeech(text: string, voice: string): Promise<void> {
   const endpoint = getTtsEndpoint();
-  if (!endpoint) return;
   await getTtsAudio(endpoint, prepareSpeechText(text, voice), voice);
 }
 
@@ -382,10 +400,17 @@ export async function speakText(
   signal?: AbortSignal,
 ): Promise<SpeechPlayback> {
   const endpoint = getTtsEndpoint();
-  if (!endpoint) return speakWithBrowser(text, voice, signal);
 
   const speechText = prepareSpeechText(text, voice);
-  const blob = await getTtsAudio(endpoint, speechText, voice, signal);
+  let blob: Blob;
+  try {
+    blob = await getTtsAudio(endpoint, speechText, voice, signal);
+  } catch (error) {
+    if (endpoint === '/api/tts' && error instanceof TtsOfflineError && !signal?.aborted) {
+      return speakWithBrowser(text, voice, signal);
+    }
+    throw error;
+  }
   if (signal?.aborted) {
     throw new DOMException('Speech playback was cancelled.', 'AbortError');
   }

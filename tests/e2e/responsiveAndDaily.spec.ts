@@ -196,6 +196,16 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   test('falls back to Hindi before English when the selected regional voice is unavailable', async ({
     page,
   }) => {
+    await page.route('**/api/tts', (route) =>
+      route.fulfill({
+        status: 503,
+        headers: {
+          'content-type': 'application/json',
+          'x-airnest-tts-offline': 'true',
+        },
+        body: JSON.stringify({ error: 'Offline for browser speech test.' }),
+      }),
+    );
     await page.addInitScript(() => {
       const speechLog: string[] = [];
       (window as Window & { __airnestSpeechLog?: string[] }).__airnestSpeechLog = speechLog;
@@ -250,9 +260,19 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await page.getByRole('button', { name: 'Stop reading aloud' }).first().click();
   });
 
-  test('uses browser speech with the selected language when no TTS endpoint is set', async ({
+  test('falls back to browser speech with the selected language when internal TTS is offline', async ({
     page,
   }) => {
+    await page.route('**/api/tts', (route) =>
+      route.fulfill({
+        status: 503,
+        headers: {
+          'content-type': 'application/json',
+          'x-airnest-tts-offline': 'true',
+        },
+        body: JSON.stringify({ error: 'Offline for browser speech test.' }),
+      }),
+    );
     await page.addInitScript(() => {
       class MockSpeechSynthesisUtterance extends EventTarget {
         lang = '';

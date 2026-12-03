@@ -25,6 +25,69 @@ describe('speech audio prefetch', () => {
 });
 
 describe('browser speech playback', () => {
+  it('uses the internal TTS route and falls back to browser speech only when it is offline', async () => {
+    vi.stubEnv('NEXT_PUBLIC_TTS_API_URL', '');
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('Speech provider is offline.', {
+        status: 503,
+        headers: { 'x-airnest-tts-offline': 'true' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    class MockUtterance extends EventTarget {
+      lang = '';
+      voice: SpeechSynthesisVoice | null = null;
+      rate = 1;
+      pitch = 1;
+      constructor(readonly text: string) {
+        super();
+      }
+    }
+
+    let spokenVoice: string | undefined;
+    const synthesis = Object.assign(new EventTarget(), {
+      getVoices: () => [
+        {
+          default: false,
+          lang: 'hi-IN',
+          localService: true,
+          name: 'Hindi voice',
+          voiceURI: 'hi-IN',
+        },
+      ],
+      cancel: () => {},
+      resume: () => {},
+      pause: () => {},
+      speak: (utterance: MockUtterance) => {
+        spokenVoice = utterance.voice?.lang;
+      },
+    });
+
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+    vi.stubGlobal('window', { speechSynthesis: synthesis, setTimeout, clearTimeout });
+
+    const playback = await speakText('AQI 30', 'ta-IN-PallaviNeural');
+    const requestBody = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/tts');
+    expect(requestBody).toEqual({ text: 'air quality index 30', lang: 'ta' });
+    expect(spokenVoice).toBe('hi-IN');
+    playback.stop();
+  });
+
+  it('does not use browser speech for non-offline API errors', async () => {
+    vi.stubEnv('NEXT_PUBLIC_TTS_API_URL', '');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('Invalid language.', { status: 400 })),
+    );
+
+    await expect(speakText('AirNest summary', 'hi-IN-SwaraNeural')).rejects.toThrow(
+      'Invalid language.',
+    );
+  });
+
   it.each([
     { available: ['hi-IN', 'en-IN'], expected: 'hi-IN' },
     { available: ['en-IN', 'fr-FR'], expected: 'en-IN' },
