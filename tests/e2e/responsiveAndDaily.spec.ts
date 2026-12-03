@@ -40,6 +40,25 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('airnest_onboarded', 'true');
+      if (window.location.search.includes('tour-first-visit=1')) return;
+
+      let dismissedDialog: Element | null = null;
+      const dismissTour = new MutationObserver(() => {
+        const dialog = document.querySelector(
+          '[role="dialog"][aria-label="AirNest dashboard guide"]',
+        );
+        if (!dialog || dialog === dismissedDialog) return;
+        const skipButton = Array.from(dialog?.querySelectorAll('button') ?? []).find(
+          (button) => button.textContent?.trim() === 'Skip Tour',
+        );
+        if (skipButton) {
+          dismissedDialog = dialog;
+          skipButton.click();
+        }
+      });
+      if (document.documentElement) {
+        dismissTour.observe(document.documentElement, { childList: true, subtree: true });
+      }
     });
   });
 
@@ -72,6 +91,75 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     expect(hydrationErrors).toEqual([]);
   });
 
+  test('auto-opens and scrolls the guide on page load for desktop and mobile', async ({ page }) => {
+    const viewports = [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ];
+    for (let index = 0; index < viewports.length; index += 1) {
+      const viewport = viewports[index];
+      await page.setViewportSize(viewport);
+      await page.goto('/?tour-first-visit=1', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', /dark|light/);
+      const dialog = page.getByRole('dialog', { name: 'AirNest dashboard guide' });
+      await expect(dialog).toBeVisible({ timeout: 20000 });
+      await expect(dialog.getByText('Daily Action')).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 })
+        .toBeGreaterThan(0);
+      await expect
+        .poll(() =>
+          page.locator('#daily-toolkit-heading').evaluate((el) => el.getBoundingClientRect().top),
+        )
+        .toBeGreaterThanOrEqual(0);
+      await expect
+        .poll(() =>
+          page.locator('#daily-toolkit-heading').evaluate((el) => el.getBoundingClientRect().top),
+        )
+        .toBeLessThan(180);
+
+      await dialog.getByRole('button', { name: 'Skip Tour' }).click();
+      await expect(dialog).toBeHidden();
+      expect(await page.evaluate(() => localStorage.getItem('airnest_daily_action_seen'))).toBe(
+        'true',
+      );
+      if (index === 0) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(page.getByRole('dialog', { name: 'AirNest dashboard guide' })).toBeVisible({
+          timeout: 20000,
+        });
+        await page
+          .getByRole('dialog', { name: 'AirNest dashboard guide' })
+          .getByRole('button', { name: 'Skip Tour' })
+          .click();
+      }
+      await page.getByRole('button', { name: 'Restart dashboard guide' }).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText('Daily Action')).toBeVisible();
+    }
+  });
+
+  test('right outdoor window card fits its content without overlapping the AI button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+
+    const heroCards = page.locator('#hero .air-reveal-card');
+    await expect(heroCards).toHaveCount(2);
+    const leftCard = await heroCards.nth(0).boundingBox();
+    const outdoorCard = await heroCards.nth(1).boundingBox();
+    const aiButton = await page.getByRole('button', { name: 'Open AirNest AI Chat' }).boundingBox();
+
+    if (!leftCard || !outdoorCard || !aiButton) {
+      throw new Error('Hero cards or the AirNest AI button are not visible.');
+    }
+    expect(outdoorCard.height).toBeLessThan(leftCard.height);
+    expect(outdoorCard.y + outdoorCard.height).toBeLessThan(aiButton.y);
+  });
+
   test('city summary exposes TTS voices for all Indian languages and English', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
@@ -97,27 +185,124 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     }
 
     await expect(
-      page.getByText('TTS is available for all 22 scheduled Indian languages and English.').first(),
+      page
+        .getByText(
+          'Voice output uses the selected language when your device or configured TTS service has a matching voice.',
+        )
+        .first(),
     ).toBeVisible();
+  });
+
+  test('falls back to Hindi before English when the selected regional voice is unavailable', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const speechLog: string[] = [];
+      (window as Window & { __airnestSpeechLog?: string[] }).__airnestSpeechLog = speechLog;
+      class MockSpeechSynthesisUtterance extends EventTarget {
+        lang = '';
+        voice: { lang: string; name: string; voiceURI: string } | null = null;
+        rate = 1;
+        pitch = 1;
+        constructor(public text: string) {
+          super();
+        }
+      }
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        configurable: true,
+        value: MockSpeechSynthesisUtterance,
+      });
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+          getVoices: () => [
+            { lang: 'en-IN', name: 'English Natural', voiceURI: 'english-natural' },
+            { lang: 'hi-IN', name: 'Hindi Natural', voiceURI: 'hindi-natural' },
+          ],
+          speak: (utterance: MockSpeechSynthesisUtterance) =>
+            speechLog.push(`${utterance.lang}|${utterance.voice?.lang}`),
+          cancel: () => {},
+          pause: () => {},
+          resume: () => {},
+        },
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible({ timeout: 20000 });
+    const languageSelect = page
+      .getByRole('combobox', {
+        name: 'Select an Indian language for the city summary and voice input',
+      })
+      .first();
+    await expect(languageSelect).toBeVisible();
+    await page.waitForTimeout(1500);
+    await languageSelect.selectOption('ta');
+    await expect(languageSelect).toHaveValue('ta');
+    await page.getByRole('button', { name: 'Read city update aloud in Tamil' }).first().click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as Window & { __airnestSpeechLog?: string[] }).__airnestSpeechLog?.[0],
+        ),
+      )
+      .toBe('ta-IN|hi-IN');
+    await page.getByRole('button', { name: 'Stop reading aloud' }).first().click();
   });
 
   test('uses browser speech with the selected language when no TTS endpoint is set', async ({
     page,
   }) => {
     await page.addInitScript(() => {
-      const speechLog: { lang: string; text: string }[] = [];
+      class MockSpeechSynthesisUtterance extends EventTarget {
+        lang = '';
+        voice: { lang: string; name: string; voiceURI: string } | null = null;
+        rate = 1;
+        pitch = 1;
+        constructor(public text: string) {
+          super();
+        }
+      }
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        configurable: true,
+        value: MockSpeechSynthesisUtterance,
+      });
+      const speechLog: {
+        lang: string;
+        voiceLang: string | null;
+        text: string;
+        rate: number;
+        pitch: number;
+      }[] = [];
       (
         window as Window & {
-          __airnestSpeechLog?: { lang: string; text: string }[];
+          __airnestSpeechLog?: {
+            lang: string;
+            voiceLang: string | null;
+            text: string;
+            rate: number;
+            pitch: number;
+          }[];
         }
       ).__airnestSpeechLog = speechLog;
 
       Object.defineProperty(window, 'speechSynthesis', {
         configurable: true,
         value: {
-          getVoices: () => [],
+          getVoices: () =>
+            ['en-IN', 'hi-IN', 'mr-IN', 'ta-IN'].map((lang) => ({
+              lang,
+              name: `Test ${lang} Natural`,
+              voiceURI: `test-${lang}`,
+            })),
           speak: (utterance: SpeechSynthesisUtterance) => {
-            speechLog.push({ lang: utterance.lang, text: utterance.text });
+            speechLog.push({
+              lang: utterance.lang,
+              voiceLang: utterance.voice?.lang ?? null,
+              text: utterance.text,
+              rate: utterance.rate,
+              pitch: utterance.pitch,
+            });
           },
           cancel: () => {},
           pause: () => {},
@@ -135,9 +320,10 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
       })
       .first();
     const languageSamples = [
-      { code: 'hi', name: 'Hindi', lang: 'hi-IN' },
-      { code: 'mr', name: 'Marathi', lang: 'mr-IN' },
-      { code: 'en', name: 'English', lang: 'en-IN' },
+      { code: 'hi', name: 'Hindi', lang: 'hi-IN', rate: 1, pitch: 1 },
+      { code: 'mr', name: 'Marathi', lang: 'mr-IN', rate: 1, pitch: 1 },
+      { code: 'en', name: 'English', lang: 'en-IN', rate: 1, pitch: 1 },
+      { code: 'ta', name: 'Tamil', lang: 'ta-IN', rate: 0.92, pitch: 1 },
     ];
 
     for (const language of languageSamples) {
@@ -154,11 +340,41 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
           page.evaluate(
             () =>
               (
-                window as Window & { __airnestSpeechLog?: { lang: string; text: string }[] }
+                window as Window & {
+                  __airnestSpeechLog?: {
+                    lang: string;
+                    voiceLang: string | null;
+                    text: string;
+                    rate: number;
+                    pitch: number;
+                  }[];
+                }
               ).__airnestSpeechLog?.at(-1)?.lang,
           ),
         )
         .toBe(language.lang);
+      const speech = await page.evaluate(() =>
+        (
+          window as Window & {
+            __airnestSpeechLog?: {
+              lang: string;
+              voiceLang: string | null;
+              text: string;
+              rate: number;
+              pitch: number;
+            }[];
+          }
+        ).__airnestSpeechLog?.at(-1),
+      );
+      expect(speech?.rate).toBeCloseTo(language.rate);
+      expect(speech?.pitch).toBe(language.pitch);
+      expect(speech?.voiceLang).toBe(language.lang);
+      if (language.code === 'ta') {
+        expect(speech?.text).toContain('air quality index');
+        expect(speech?.text).toContain('degrees Celsius');
+        expect(speech?.text).toContain('micrograms per cubic meter');
+        expect(speech?.text).toContain('kilometers per hour');
+      }
       await page.getByRole('button', { name: 'Stop reading aloud' }).first().click();
     }
 
@@ -172,7 +388,14 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         page.evaluate(
           () =>
             (
-              window as Window & { __airnestSpeechLog?: { lang: string; text: string }[] }
+              window as Window & {
+                __airnestSpeechLog?: {
+                  lang: string;
+                  text: string;
+                  rate: number;
+                  pitch: number;
+                }[];
+              }
             ).__airnestSpeechLog?.at(-1)?.lang,
         ),
       )

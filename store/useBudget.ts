@@ -70,6 +70,7 @@ export const useBudgetStore = create<BudgetState>()(
     }),
     {
       name: 'airnest-budget-v1',
+      skipHydration: true,
     },
   ),
 );

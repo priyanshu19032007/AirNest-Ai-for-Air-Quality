@@ -36,7 +36,13 @@ interface AirState {
   hydrateOfflineCache: () => Promise<void>;
 }
 
-const INITIAL_DEMO = getDemoDelhiWinterSnapshot();
+function getInitialDemoReferenceTime() {
+  const indiaTime = new Date(Date.now() + 19_800_000);
+  indiaTime.setUTCHours(14, 0, 0, 0);
+  return new Date(indiaTime.getTime() - 19_800_000);
+}
+
+const INITIAL_DEMO = getDemoDelhiWinterSnapshot(getInitialDemoReferenceTime());
 
 async function detectCityByIp(): Promise<{
   lat: number;
@@ -54,7 +60,11 @@ async function detectCityByIp(): Promise<{
         city?: string;
         country?: string;
       };
-      if (json.success !== false && typeof json.latitude === 'number' && typeof json.longitude === 'number') {
+      if (
+        json.success !== false &&
+        typeof json.latitude === 'number' &&
+        typeof json.longitude === 'number'
+      ) {
         return {
           lat: json.latitude,
           lon: json.longitude,
@@ -283,6 +293,7 @@ export const useAirStore = create<AirState>()(
         snapshot: state.snapshot,
         hasUserSelectedCity: state.hasUserSelectedCity,
       }),
+      skipHydration: true,
     },
   ),
 );

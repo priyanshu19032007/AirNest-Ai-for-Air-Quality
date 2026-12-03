@@ -1,10 +1,8 @@
 'use client';
 
 import React from 'react';
-import {
-  useOnboardingTour,
-  type HighlightRect,
-} from '@/hooks/useOnboardingTour';
+import { motion } from 'framer-motion';
+import { useOnboardingTour, type HighlightRect } from '@/hooks/useOnboardingTour';
 
 function computeTooltipCoords(rect: HighlightRect | null): { top: number; left: number } {
   if (typeof window === 'undefined' || !rect) {
@@ -52,7 +50,11 @@ export function OnboardingTourOverlay() {
         aria-modal="true"
         aria-label="AirNest dashboard guide"
       >
-        <div
+        <motion.div
+          key={currentStep.id}
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
           onClick={(e) => e.stopPropagation()}
           className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-xl"
         >
@@ -95,7 +97,7 @@ export function OnboardingTourOverlay() {
               </button>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -131,7 +133,11 @@ export function OnboardingTourOverlay() {
       )}
 
       {/* Brief Floating Tooltip */}
-      <div
+      <motion.div
+        key={currentStep.id}
+        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.3, ease: 'easeOut' }}
         onClick={(e) => e.stopPropagation()}
         style={{
           top: tooltipPos.top,
@@ -178,7 +184,7 @@ export function OnboardingTourOverlay() {
             </button>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

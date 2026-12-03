@@ -216,6 +216,7 @@ export const useProfileStore = create<ProfileState>()(
           streakDays: 0,
         } as ProfileState;
       },
+      skipHydration: true,
     },
   ),
 );

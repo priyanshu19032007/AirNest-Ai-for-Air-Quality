@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ONBOARDING_SCROLL_EVENT } from './useOnboardingTour';
 import { useReducedMotion } from './useReducedMotion';
 
 if (typeof window !== 'undefined') {
@@ -30,6 +31,13 @@ export function useLenis() {
 
     lenis.on('scroll', ScrollTrigger.update);
 
+    const handleTourScroll = (event: Event) => {
+      const detail = (event as CustomEvent<{ target: HTMLElement; handled: boolean }>).detail;
+      if (!detail?.target?.isConnected) return;
+      detail.handled = true;
+      lenis.scrollTo(detail.target, { offset: -76, duration: 0.48 });
+    };
+
     const handleAnchorClick = (e: MouseEvent) => {
       const anchor = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
       if (!anchor) return;
@@ -42,6 +50,7 @@ export function useLenis() {
     };
 
     document.addEventListener('click', handleAnchorClick);
+    window.addEventListener(ONBOARDING_SCROLL_EVENT, handleTourScroll);
 
     const tick = (time: number) => {
       lenis.raf(time * 1000);
@@ -51,6 +60,7 @@ export function useLenis() {
 
     return () => {
       document.removeEventListener('click', handleAnchorClick);
+      window.removeEventListener(ONBOARDING_SCROLL_EVENT, handleTourScroll);
       gsap.ticker.remove(tick);
       lenis.destroy();
     };

@@ -85,9 +85,7 @@ export const useFamilyStore = create<FamilyState>()(
       removeMember: (id) =>
         set((state) => ({
           members:
-            state.members.length > 1
-              ? state.members.filter((m) => m.id !== id)
-              : state.members,
+            state.members.length > 1 ? state.members.filter((m) => m.id !== id) : state.members,
         })),
 
       setAllMasks: (maskType, maskFit) =>
@@ -103,6 +101,7 @@ export const useFamilyStore = create<FamilyState>()(
     }),
     {
       name: 'airnest-family-v1',
+      skipHydration: true,
     },
   ),
 );

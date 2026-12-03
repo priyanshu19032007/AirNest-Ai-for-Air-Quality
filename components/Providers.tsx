@@ -6,6 +6,11 @@ import { MotionConfig } from 'framer-motion';
 import { getAqiTier } from '@/lib/aqiMath';
 import { MESSAGES_BY_LOCALE } from '@/lib/i18n';
 import { useAirStore } from '@/store/useAir';
+import { useBudgetStore } from '@/store/useBudget';
+import { useDailyStore } from '@/store/useDaily';
+import { useFamilyStore } from '@/store/useFamily';
+import { useHomeStore } from '@/store/useHome';
+import { useLogsStore } from '@/store/useLogs';
 import { useProfileStore } from '@/store/useProfile';
 import { useLenis } from '@/hooks/useLenis';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -43,29 +48,46 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   // Initial live location + air data hydration & online/offline listeners
   useEffect(() => {
-    hydrateOfflineCache();
+    let cancelled = false;
+    void Promise.all([
+      useAirStore.persist.rehydrate(),
+      useBudgetStore.persist.rehydrate(),
+      useDailyStore.persist.rehydrate(),
+      useFamilyStore.persist.rehydrate(),
+      useHomeStore.persist.rehydrate(),
+      useLogsStore.persist.rehydrate(),
+      useProfileStore.persist.rehydrate(),
+    ])
+      .then(async () => {
+        if (cancelled) return;
+        await hydrateOfflineCache();
+        if (cancelled) return;
 
-    if (process.env.NEXT_PUBLIC_DEMO === 'true') {
-      useAirStore.getState().enableDemoMode();
-      setOffline(false);
-    } else if (typeof navigator !== 'undefined') {
-      setOffline(!navigator.onLine);
-      const state = useAirStore.getState();
-      if (navigator.onLine) {
-        if (state.hasUserSelectedCity && !state.snapshot.isDemo) {
-          fetchAirByCoords(
-            state.snapshot.location.lat,
-            state.snapshot.location.lon,
-            state.snapshot.location.name,
-            state.snapshot.location.country,
-            false,
-          );
-        } else {
-          // Always detect live current city + real specs on load
-          detectLiveLocation(false);
+        if (process.env.NEXT_PUBLIC_DEMO === 'true') {
+          useAirStore.getState().enableDemoMode();
+          setOffline(false);
+        } else if (typeof navigator !== 'undefined') {
+          setOffline(!navigator.onLine);
+          const state = useAirStore.getState();
+          if (navigator.onLine) {
+            if (state.hasUserSelectedCity && !state.snapshot.isDemo) {
+              fetchAirByCoords(
+                state.snapshot.location.lat,
+                state.snapshot.location.lon,
+                state.snapshot.location.name,
+                state.snapshot.location.country,
+                false,
+              );
+            } else {
+              // Always detect live current city + real specs on load
+              detectLiveLocation(false);
+            }
+          }
         }
-      }
-    }
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to restore saved AirNest settings.', error);
+      });
 
     const handleOnline = () => setOffline(false);
     const handleOffline = () => setOffline(true);
@@ -89,6 +111,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     window.addEventListener('offline', handleOffline);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
+      cancelled = true;
       clearInterval(intervalId);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);

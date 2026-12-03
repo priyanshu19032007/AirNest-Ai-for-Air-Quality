@@ -3,7 +3,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Square, Volume2 } from 'lucide-react';
 import { CITY_SUMMARY_LANGUAGES, formatCityWeatherSummary } from '@/lib/indianLanguages';
-import { getTtsVoices, speakText, type SpeechPlayback, type TtsVoiceStyle } from '@/lib/speech';
+import {
+  getTtsVoices,
+  preloadBrowserSpeechVoices,
+  prefetchSpeech,
+  speakText,
+  type SpeechPlayback,
+  type TtsVoiceStyle,
+} from '@/lib/speech';
 import type { AirSnapshot } from '@/lib/schema';
 import { useProfileStore } from '@/store/useProfile';
 
@@ -65,6 +72,21 @@ export function CityVoiceSummary({
   const speechVoices = getTtsVoices(language.code);
   const selectedVoice =
     speechVoices.find((item) => item.gender === speechGender) ?? speechVoices[0];
+
+  useEffect(() => {
+    preloadBrowserSpeechVoices();
+  }, []);
+
+  useEffect(() => {
+    if (['en', 'hi', 'mr'].includes(language.code) || !selectedVoice) return;
+
+    const timerId = window.setTimeout(() => {
+      void prefetchSpeech(summary, selectedVoice.id).catch(() => {
+        // Prefetch is optional; on-demand playback retries and reports any error.
+      });
+    }, 500);
+    return () => window.clearTimeout(timerId);
+  }, [language.code, selectedVoice, summary]);
 
   useEffect(
     () => () => {
@@ -276,7 +298,8 @@ export function CityVoiceSummary({
         </span>
       </div>
       <p className="mt-2 text-xs text-[var(--text-muted)]" role="note">
-        TTS is available for all 22 scheduled Indian languages and English.
+        Voice output uses the selected language when your device or configured TTS service has a
+        matching voice.
       </p>
       {voiceError && (
         <p

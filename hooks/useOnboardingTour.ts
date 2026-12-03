@@ -1,9 +1,22 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAirStore } from '@/store/useAir';
 
 export const ONBOARDING_STORAGE_KEY = 'airnest_onboarded';
+export const DAILY_ACTION_TUTORIAL_STORAGE_KEY = 'airnest_daily_action_seen';
 export const ONBOARDING_RESTART_EVENT = 'airnest:restart-tour';
+export const ONBOARDING_SCROLL_EVENT = 'airnest:scroll-to-tour-target';
+
+interface OnboardingScrollDetail {
+  target: HTMLElement;
+  handled: boolean;
+}
+
+type TourWindow = Window & {
+  __airnestPendingTourRestart?: boolean;
+  __airnestTourStartedThisPage?: boolean;
+};
 
 export interface OnboardingTourStep {
   id: string;
@@ -24,7 +37,7 @@ export const ONBOARDING_TOUR_STEPS: OnboardingTourStep[] = [
     id: 'hero',
     title: 'Daily Action',
     description: 'See your daily clean-air action plan here.',
-    selectors: ['#hero'],
+    selectors: ['#daily-toolkit-heading', '#daily-toolkit'],
   },
   {
     id: 'home-twin',
@@ -89,7 +102,11 @@ function measureHighlightRect(el: HTMLElement): HighlightRect {
   const clampedTop = Math.max(8, Math.min(raw.top - pad, window.innerHeight - 64));
   const clampedLeft = Math.max(8, Math.min(raw.left - pad, window.innerWidth - 64));
   const clampedWidth = Math.min(raw.width + pad * 2, window.innerWidth - clampedLeft - 8);
-  const clampedHeight = Math.min(raw.height + pad * 2, maxHeight, window.innerHeight - clampedTop - 8);
+  const clampedHeight = Math.min(
+    raw.height + pad * 2,
+    maxHeight,
+    window.innerHeight - clampedTop - 8,
+  );
 
   return {
     top: Math.round(clampedTop),
@@ -99,8 +116,25 @@ function measureHighlightRect(el: HTMLElement): HighlightRect {
   };
 }
 
+function scrollToTourTarget(target: HTMLElement) {
+  const event = new CustomEvent<OnboardingScrollDetail>(ONBOARDING_SCROLL_EVENT, {
+    detail: { target, handled: false },
+  });
+  window.dispatchEvent(event);
+
+  if (!event.detail.handled) {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const top = target.getBoundingClientRect().top + window.scrollY - 76;
+    window.scrollTo({
+      top,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }
+}
+
 export function triggerOnboardingTourRestart() {
   if (typeof window !== 'undefined') {
+    (window as TourWindow).__airnestPendingTourRestart = true;
     window.dispatchEvent(new CustomEvent(ONBOARDING_RESTART_EVENT));
   }
 }
@@ -108,8 +142,14 @@ export function triggerOnboardingTourRestart() {
 export function useOnboardingTour(steps: OnboardingTourStep[] = ONBOARDING_TOUR_STEPS) {
   const [isOpen, setIsOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
+  const [startRequested, setStartRequested] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [highlightRect, setHighlightRect] = useState<HighlightRect | null>(null);
+  const autoStartAttempted = useRef(
+    typeof window !== 'undefined' && Boolean((window as TourWindow).__airnestTourStartedThisPage),
+  );
+  const airLoading = useAirStore((state) => state.loading);
+  const detectingLocation = useAirStore((state) => state.detectingLocation);
 
   const persistCompleted = useCallback(() => {
     try {
@@ -119,22 +159,41 @@ export function useOnboardingTour(steps: OnboardingTourStep[] = ONBOARDING_TOUR_
     }
   }, []);
 
+  const persistDailyActionSeen = useCallback(() => {
+    try {
+      window.localStorage.setItem(DAILY_ACTION_TUTORIAL_STORAGE_KEY, 'true');
+    } catch {
+      // ignore storage restrictions
+    }
+  }, []);
+
   const skipTour = useCallback(() => {
     persistCompleted();
+    persistDailyActionSeen();
     setIsOpen(false);
-  }, [persistCompleted]);
+  }, [persistCompleted, persistDailyActionSeen]);
 
   const startTour = useCallback(() => {
-    const firstValid = findNextResolvableIndex(steps, 0, 1);
-    if (firstValid === null) {
+    if (steps.length === 0) {
+      autoStartAttempted.current = true;
       setIsOpen(false);
       return;
     }
-    setStepIndex(firstValid);
+    if (!steps[0] || !findElementForStep(steps[0])) {
+      setStartRequested(true);
+      return;
+    }
+    autoStartAttempted.current = true;
+    if (typeof window !== 'undefined') {
+      (window as TourWindow).__airnestTourStartedThisPage = true;
+    }
+    setStartRequested(false);
+    setStepIndex(0);
     setIsOpen(true);
   }, [steps]);
 
   const nextStep = useCallback(() => {
+    persistDailyActionSeen();
     const nextValid = findNextResolvableIndex(steps, stepIndex + 1, 1);
     if (nextValid === null) {
       persistCompleted();
@@ -142,7 +201,7 @@ export function useOnboardingTour(steps: OnboardingTourStep[] = ONBOARDING_TOUR_
       return;
     }
     setStepIndex(nextValid);
-  }, [persistCompleted, stepIndex, steps]);
+  }, [persistCompleted, persistDailyActionSeen, stepIndex, steps]);
 
   const prevStep = useCallback(() => {
     const prevValid = findNextResolvableIndex(steps, stepIndex - 1, -1);
@@ -160,28 +219,49 @@ export function useOnboardingTour(steps: OnboardingTourStep[] = ONBOARDING_TOUR_
     return () => window.removeEventListener('resize', syncViewport);
   }, []);
 
-  // Auto-start ONLY on first visit when localStorage flag is null/undefined
+  // Auto-start the Daily Action guide after its target is ready on every page load.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let timerId: number | undefined;
-    try {
-      const seen = window.localStorage.getItem(ONBOARDING_STORAGE_KEY);
-      if (seen === null || seen === undefined) {
-        timerId = window.setTimeout(() => {
-          startTour();
-        }, 450);
-      }
-    } catch {
-      // ignore storage restrictions
+
+    const onRestart = () => {
+      (window as TourWindow).__airnestPendingTourRestart = false;
+      startTour();
+    };
+    window.addEventListener(ONBOARDING_RESTART_EVENT, onRestart);
+    if ((window as TourWindow).__airnestPendingTourRestart) {
+      (window as TourWindow).__airnestPendingTourRestart = false;
+      startTour();
     }
 
-    const onRestart = () => startTour();
-    window.addEventListener(ONBOARDING_RESTART_EVENT, onRestart);
+    let intervalId: number | undefined;
+    const shouldWaitForTarget = startRequested || (!isOpen && !autoStartAttempted.current);
+    const timerId = shouldWaitForTarget
+      ? window.setTimeout(
+          () => {
+            intervalId = window.setInterval(() => {
+              if (
+                useAirStore.getState().loading ||
+                useAirStore.getState().detectingLocation ||
+                !steps[0] ||
+                !findElementForStep(steps[0])
+              ) {
+                return;
+              }
+              if (intervalId !== undefined) window.clearInterval(intervalId);
+              setStartRequested(false);
+              startTour();
+            }, 150);
+          },
+          startRequested ? 0 : 450,
+        )
+      : undefined;
+
     return () => {
       if (timerId !== undefined) window.clearTimeout(timerId);
+      if (intervalId !== undefined) window.clearInterval(intervalId);
       window.removeEventListener(ONBOARDING_RESTART_EVENT, onRestart);
     };
-  }, [startTour]);
+  }, [airLoading, detectingLocation, isOpen, startRequested, startTour, steps]);
 
   // Measure target element smoothly & skip gracefully if unmounted mid-tour
   useEffect(() => {
@@ -205,13 +285,10 @@ export function useOnboardingTour(steps: OnboardingTourStep[] = ONBOARDING_TOUR_
       return;
     }
 
-    if (!isMobile) {
-      const rectCheck = target.getBoundingClientRect();
-      const outOfView =
-        rectCheck.top < 72 || rectCheck.bottom > window.innerHeight - 24;
-      if (outOfView) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+    const rectCheck = target.getBoundingClientRect();
+    const outOfView = rectCheck.top < 72 || rectCheck.bottom > window.innerHeight - 24;
+    if (outOfView) {
+      scrollToTourTarget(target);
     }
 
     let rafId = 0;

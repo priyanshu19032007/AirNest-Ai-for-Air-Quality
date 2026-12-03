@@ -9,11 +9,7 @@ import {
   updateStreakOnTaskToggle,
   type DailyChecklistTask,
 } from '@/lib/daily/checklist';
-import {
-  createHelplineEntry,
-  INITIAL_HELPLINES,
-  type HelplineEntry,
-} from '@/lib/daily/helplines';
+import { createHelplineEntry, INITIAL_HELPLINES, type HelplineEntry } from '@/lib/daily/helplines';
 import type { VoiceBriefLang } from '@/lib/daily/voiceBrief';
 import { useProfileStore } from '@/store/useProfile';
 
@@ -131,16 +127,10 @@ export const useDailyStore = create<DailyStoreState>()(
         const isNewDay = state.checklistDateKey !== today;
         const currentIds = isNewDay ? [] : state.completedTaskIds;
         const currentUgMap = isNewDay ? {} : state.completedTaskUgHrs;
-        const baseStreak = normalizeStreakForDate(
-          state.lastCompletedDateKey,
-          state.streak,
-          today,
-        );
+        const baseStreak = normalizeStreakForDate(state.lastCompletedDateKey, state.streak, today);
 
         const exists = currentIds.includes(taskId);
-        const nextIds = exists
-          ? currentIds.filter((id) => id !== taskId)
-          : [...currentIds, taskId];
+        const nextIds = exists ? currentIds.filter((id) => id !== taskId) : [...currentIds, taskId];
 
         const nextUgMap = { ...currentUgMap };
         if (exists) {
@@ -199,8 +189,7 @@ export const useDailyStore = create<DailyStoreState>()(
 
       setCostBudgetInr: (budget) =>
         set({
-          costBudgetInr:
-            budget !== null && Number.isFinite(budget) && budget > 0 ? budget : null,
+          costBudgetInr: budget !== null && Number.isFinite(budget) && budget > 0 ? budget : null,
         }),
 
       addHelpline: (name, contact) => {
@@ -219,6 +208,7 @@ export const useDailyStore = create<DailyStoreState>()(
       onRehydrateStorage: () => (state) => {
         state?.syncToday();
       },
+      skipHydration: true,
     },
   ),
 );

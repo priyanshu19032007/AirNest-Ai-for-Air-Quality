@@ -59,7 +59,10 @@ export const useLogsStore = create<LogsState>()(
           if (item.date !== today) return item;
           return {
             ...item,
-            actualDoseUg: Math.max(item.planDoseUg, Math.round(item.actualDoseUg - doseSavedUg * 0.25)),
+            actualDoseUg: Math.max(
+              item.planDoseUg,
+              Math.round(item.actualDoseUg - doseSavedUg * 0.25),
+            ),
             winNote: note,
           };
         });
@@ -109,6 +112,7 @@ export const useLogsStore = create<LogsState>()(
         mohallaReports: state.mohallaReports,
         lastMohallaSubmitAt: state.lastMohallaSubmitAt,
       }),
+      skipHydration: true,
     },
   ),
 );

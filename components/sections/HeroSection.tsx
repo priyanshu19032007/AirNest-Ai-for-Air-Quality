@@ -410,7 +410,7 @@ export function HeroSection() {
           <div className="lg:col-span-5">
             <GlassCard
               variant="elevated"
-              className="flex h-full flex-col justify-between border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-6 lg:p-7"
+              className="flex flex-col border border-slate-200/90 bg-slate-50/95 p-5 text-slate-800 shadow-xl dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100 sm:p-6 lg:p-7"
             >
               <div className="space-y-5">
                 <div className="flex items-start justify-between gap-3">

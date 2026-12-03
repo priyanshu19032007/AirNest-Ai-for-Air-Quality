@@ -22,7 +22,7 @@ import {
   formatCityWeatherSummary,
   INDIAN_LANGUAGES,
 } from '@/lib/indianLanguages';
-import { getTtsLanguage, getTtsVoices } from '@/lib/speech';
+import { getTtsLanguage, getTtsVoices, normalizeRegionalSpeechText } from '@/lib/speech';
 import {
   buildSafeContactHref,
   createHelplineEntry,
@@ -176,6 +176,12 @@ describe('Daily Features D1-D7 pure modules', () => {
     expect(getTtsLanguage('en-IN-NeerjaNeural')).toBe('en-IN');
     expect(getTtsLanguage('facebook/mms-tts-asm')).toBe('as-IN');
     expect(getTtsLanguage('gtts:ne')).toBe('ne-IN');
+  });
+
+  it('D3: normalizes measurements and abbreviations for regional speech', () => {
+    expect(normalizeRegionalSpeechText('AQI 120 / 15 µg/m³, 22°C, wind 4 km/h')).toBe(
+      'air quality index 120, 15 micrograms per cubic meter, 22 degrees Celsius, wind 4 kilometers per hour',
+    );
   });
 
   it('D4: parses sample .ics on device and flags >= 1 clash above kids threshold', () => {

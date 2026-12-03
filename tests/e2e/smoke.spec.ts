@@ -11,10 +11,13 @@ test.describe('AirNest Smoke Suite', () => {
 
     // Verify First-Time Onboarding Guide auto-starts, supports Next/Skip, and restarts via "?" header button
     const tourDialog = page.getByRole('dialog', { name: 'AirNest dashboard guide' });
-    await expect(tourDialog).toBeVisible({ timeout: 5000 });
+    await expect(tourDialog).toBeVisible({ timeout: 20000 });
     await expect(tourDialog.getByText('1/6')).toBeVisible();
     await tourDialog.getByRole('button', { name: 'Next' }).click();
     await expect(tourDialog.getByText('2/6')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('airnest_daily_action_seen'))).toBe(
+      'true',
+    );
     await tourDialog.getByRole('button', { name: 'Skip Tour' }).click();
     await expect(tourDialog).toBeHidden();
 

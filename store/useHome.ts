@@ -15,7 +15,13 @@ interface HomeState {
   updateRoom: (roomId: string, patch: Partial<HomeRoomState>) => void;
   toggleRoomControl: (
     roomId: string,
-    key: 'windowOpen' | 'doorSealed' | 'purifierOn' | 'acRecirculating' | 'cookingActive' | 'incenseActive',
+    key:
+      | 'windowOpen'
+      | 'doorSealed'
+      | 'purifierOn'
+      | 'acRecirculating'
+      | 'cookingActive'
+      | 'incenseActive',
   ) => void;
   setManualSensorPm25: (val: number | null) => void;
 }
@@ -62,6 +68,7 @@ export const useHomeStore = create<HomeState>()(
     }),
     {
       name: 'airnest-home-twin-v1',
+      skipHydration: true,
     },
   ),
 );
