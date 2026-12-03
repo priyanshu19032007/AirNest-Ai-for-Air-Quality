@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion, type MotionStyle } from 'framer-motion';
 import { clsx } from 'clsx';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -25,6 +25,30 @@ export function GlassCard({
   ...rest
 }: GlassCardProps) {
   const reducedMotion = useReducedMotion();
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    if (card.getAttribute('data-card-fly-in') === 'visible') return;
+
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+      card.setAttribute('data-card-fly-in', 'visible');
+      return;
+    }
+
+    card.setAttribute('data-card-fly-in', 'pending');
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.12) return;
+        card.setAttribute('data-card-fly-in', 'visible');
+        observer.disconnect();
+      },
+      { threshold: 0.12 },
+    );
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [reducedMotion]);
 
   const baseClass = clsx(
     'air-reveal-card rounded-[1.5rem] overflow-hidden',
@@ -37,6 +61,7 @@ export function GlassCard({
 
   return (
     <motion.div
+      ref={cardRef}
       style={style as MotionStyle | undefined}
       whileTap={interactive && !reducedMotion ? { scale: 0.97 } : undefined}
       transition={{ type: 'spring', stiffness: 420, damping: 28 }}

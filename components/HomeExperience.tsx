@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -10,6 +10,7 @@ import { Navbar } from '@/components/ui/Navbar';
 import { FloatingAiDock } from '@/components/ui/FloatingAiDock';
 import { ScrollProgressRail } from '@/components/ui/ScrollProgressRail';
 import { LocationModal } from '@/components/hero/LocationModal';
+import { NatureSplashScreen } from '@/components/ui/NatureSplashScreen';
 import { HeroSection } from '@/components/sections/HeroSection';
 import { OnboardingSection } from '@/components/sections/OnboardingSection';
 import { FooterSection } from '@/components/sections/FooterSection';
@@ -92,19 +93,46 @@ if (typeof window !== 'undefined') {
 export function HomeExperience() {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  const [splashState, setSplashState] = useState<'pending' | 'active' | 'done'>('pending');
+  const splashInitialized = useRef(false);
+  const finishSplash = useCallback(() => setSplashState('done'), []);
+
+  useEffect(() => {
+    if (splashInitialized.current) return;
+    splashInitialized.current = true;
+
+    const navigation = performance.getEntriesByType('navigation')[0] as
+      PerformanceNavigationTiming | undefined;
+    const windowState = window as Window & { __airnestSplashSeen?: boolean };
+    const isReload = navigation?.type === 'reload';
+    let alreadyShown = Boolean(windowState.__airnestSplashSeen);
+    try {
+      alreadyShown =
+        alreadyShown || sessionStorage.getItem('airnest_nature_splash_seen') === 'true';
+      sessionStorage.setItem('airnest_nature_splash_seen', 'true');
+    } catch {
+      windowState.__airnestSplashSeen = true;
+    }
+
+    setSplashState(isReload || !alreadyShown ? 'active' : 'done');
+  }, []);
+
+  useEffect(() => {
+    if (splashState !== 'active') return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [splashState]);
 
   useEffect(() => {
     if (!containerRef.current) return;
 
-    if (reducedMotion) {
-      document.querySelectorAll('.scroll-reveal').forEach((el) => el.classList.add('is-revealed'));
-      return;
-    }
-
     const ctx = gsap.context(() => {
       const heroStage = document.querySelector('.hero-parallax-stage');
       const heroContent = document.querySelector('.hero-parallax-content');
-      if (heroStage && heroContent) {
+      if (heroStage && heroContent && !reducedMotion) {
         gsap.to(heroContent, {
           y: -28,
           opacity: 0.65,
@@ -119,86 +147,135 @@ export function HomeExperience() {
         });
       }
 
-      document.querySelectorAll('.scroll-reveal').forEach((sec) => {
-        ScrollTrigger.create({
-          trigger: sec,
-          start: 'top 93%',
-          once: true,
-          onEnter: () => sec.classList.add('is-revealed'),
-          onEnterBack: () => sec.classList.add('is-revealed'),
-        });
-      });
-
       ScrollTrigger.refresh();
     }, containerRef);
 
     return () => ctx.revert();
   }, [reducedMotion]);
 
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+
+    const markVisible = (element: Element) => {
+      element.classList.add('is-revealed');
+      element.setAttribute('data-section-fly-in', 'visible');
+    };
+
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+      root.querySelectorAll('.scroll-reveal').forEach(markVisible);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.12) return;
+          markVisible(entry.target);
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.12 },
+    );
+
+    const observeSection = (section: Element) => {
+      if (section.hasAttribute('data-section-fly-in')) return;
+      section.setAttribute('data-section-fly-in', 'pending');
+      observer.observe(section);
+    };
+    const observeTree = (node: Element) => {
+      if (node.matches('.scroll-reveal')) observeSection(node);
+      node.querySelectorAll('.scroll-reveal').forEach(observeSection);
+    };
+
+    observeTree(root);
+    const additions = new MutationObserver((records) => {
+      records.forEach((record) =>
+        record.addedNodes.forEach((node) => {
+          if (node instanceof Element) observeTree(node);
+        }),
+      );
+    });
+    additions.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      additions.disconnect();
+      observer.disconnect();
+    };
+  }, [reducedMotion]);
+
   return (
-    <div ref={containerRef} className="relative min-h-screen overflow-x-hidden">
-      <Navbar />
-      <ScrollProgressRail />
-      <LocationModal />
+    <div className="relative min-h-screen overflow-x-hidden">
+      <div
+        ref={containerRef}
+        aria-hidden={splashState !== 'done'}
+        className="relative min-h-screen overflow-x-hidden"
+        style={{ visibility: splashState === 'done' ? 'visible' : 'hidden' }}
+      >
+        <Navbar />
+        <ScrollProgressRail />
+        {splashState === 'done' && <LocationModal />}
 
-      <main id="main-content" className="overflow-x-hidden">
-        <ErrorBoundary fallbackTitle="Hero Air Readout Unavailable">
-          <HeroSection />
-        </ErrorBoundary>
-
-        {/* Below-the-Fold Lazy-Loaded Responsive Sections (Each handles its own max-w-7xl padding cleanly) */}
-        <div className="grid grid-cols-1 gap-4 pb-24 sm:gap-6 md:pb-12">
-          <ErrorBoundary fallbackTitle="Daily Air Action Toolkit Unavailable">
-            <DailyToolkitSection />
+        <main id="main-content" className="overflow-x-hidden">
+          <ErrorBoundary fallbackTitle="Hero Air Readout Unavailable">
+            <HeroSection />
           </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
-            <OnboardingSection />
-          </ErrorBoundary>
+          {/* Below-the-Fold Lazy-Loaded Responsive Sections (Each handles its own max-w-7xl padding cleanly) */}
+          <div className="grid grid-cols-1 gap-4 pb-24 sm:gap-6 md:pb-12">
+            <ErrorBoundary fallbackTitle="Daily Air Action Toolkit Unavailable">
+              <DailyToolkitSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Home Air Twin Unavailable">
-            <HomeTwin />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Family Onboarding Unavailable">
+              <OnboardingSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Clean-Air Routine Unavailable">
-            <RoutineSection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Home Air Twin Unavailable">
+              <HomeTwin />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Inhaled Dose Meter Unavailable">
-            <InhaledDoseSection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Clean-Air Routine Unavailable">
+              <RoutineSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Indoor Air Lab Unavailable">
-            <IndoorLabSection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Inhaled Dose Meter Unavailable">
+              <InhaledDoseSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Greener Swaps Unavailable">
-            <SwapsSection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Indoor Air Lab Unavailable">
+              <IndoorLabSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Smog Replay Unavailable">
-            <SmogReplaySection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Greener Swaps Unavailable">
+              <SwapsSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Impact Simulator Unavailable">
-            <ImpactSimulatorSection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Smog Replay Unavailable">
+              <SmogReplaySection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Mohalla Mesh Unavailable">
-            <MohallaMeshSection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Impact Simulator Unavailable">
+              <ImpactSimulatorSection />
+            </ErrorBoundary>
 
-          <ErrorBoundary fallbackTitle="Community Mode Unavailable">
-            <CommunitySection />
-          </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Mohalla Mesh Unavailable">
+              <MohallaMeshSection />
+            </ErrorBoundary>
 
-          <PitchSection />
-        </div>
-      </main>
+            <ErrorBoundary fallbackTitle="Community Mode Unavailable">
+              <CommunitySection />
+            </ErrorBoundary>
 
-      <FooterSection />
-      <FloatingAiDock />
-      <OnboardingTourOverlay />
+            <PitchSection />
+          </div>
+        </main>
+
+        <FooterSection />
+        <FloatingAiDock />
+        {splashState === 'done' && <OnboardingTourOverlay />}
+      </div>
+      {splashState === 'active' && <NatureSplashScreen onComplete={finishSplash} />}
     </div>
   );
 }

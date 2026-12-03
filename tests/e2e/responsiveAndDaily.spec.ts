@@ -40,26 +40,39 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('airnest_onboarded', 'true');
-      if (window.location.search.includes('tour-first-visit=1')) return;
-
-      let dismissedDialog: Element | null = null;
-      const dismissTour = new MutationObserver(() => {
-        const dialog = document.querySelector(
-          '[role="dialog"][aria-label="AirNest dashboard guide"]',
-        );
-        if (!dialog || dialog === dismissedDialog) return;
-        const skipButton = Array.from(dialog?.querySelectorAll('button') ?? []).find(
-          (button) => button.textContent?.trim() === 'Skip Tour',
-        );
-        if (skipButton) {
-          dismissedDialog = dialog;
-          skipButton.click();
-        }
-      });
-      if (document.documentElement) {
-        dismissTour.observe(document.documentElement, { childList: true, subtree: true });
-      }
+      const isSplashTest = window.location.search.includes('splash-first-visit=1');
+      if (!isSplashTest) window.sessionStorage.setItem('airnest_nature_splash_seen', 'true');
+      if (isSplashTest || window.location.search.includes('tour-first-visit=1')) return;
+      (window as Window & { __airnestTourStartedThisPage?: boolean }).__airnestTourStartedThisPage =
+        true;
     });
+  });
+
+  test('shows the Nature splash on a fresh visit and browser reload only', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/?splash-first-visit=1', { waitUntil: 'domcontentloaded' });
+    const splash = page.getByRole('status', { name: 'AirNest clean-air welcome' });
+    await expect(splash).toBeVisible();
+    await expect(splash.locator('p')).toBeVisible();
+    await expect(page.locator('#main-content')).toHaveCSS('visibility', 'hidden');
+    await expect(page.getByRole('dialog', { name: 'AirNest dashboard guide' })).toHaveCount(0);
+    const splashBounds = await splash.boundingBox();
+    const thoughtBounds = await splash.locator('p').boundingBox();
+    const skipBounds = await splash
+      .getByRole('button', { name: 'Skip welcome screen' })
+      .boundingBox();
+    expect(splashBounds && thoughtBounds && skipBounds).toBeTruthy();
+    expect(thoughtBounds!.x).toBeGreaterThanOrEqual(splashBounds!.x);
+    expect(thoughtBounds!.y).toBeGreaterThanOrEqual(splashBounds!.y);
+    expect(skipBounds!.y + skipBounds!.height).toBeLessThanOrEqual(568);
+
+    await splash.getByRole('button', { name: 'Skip welcome screen' }).click();
+    await expect(splash).toBeHidden();
+    await expect(page.locator('#main-content')).toHaveCSS('visibility', 'visible');
+    await expect(page.getByRole('dialog', { name: 'AirNest dashboard guide' })).toHaveCount(0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('status', { name: 'AirNest clean-air welcome' })).toBeVisible();
   });
 
   test('hero clock hydrates without server/client time mismatches', async ({ page }) => {
@@ -463,6 +476,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
 
   test('scheduled browser alerts fire once after permission is granted', async ({ page }) => {
     await page.addInitScript(() => {
+      window.localStorage.removeItem('airnest-daily-v1');
       const notificationLog: { title: string; body: string }[] = [];
       (
         window as Window & {
@@ -482,6 +496,10 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         configurable: true,
         value: MockNotification,
       });
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: { getRegistration: async () => null },
+      });
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -491,6 +509,19 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     });
     const notifyButton = page.getByRole('button', { name: 'Notify Me' });
     await expect(notifyButton).toBeVisible();
+    await page.getByRole('button', { name: 'Test Notification' }).click();
+    await expect(
+      page.getByText('Test notification sent. Check your device notification center.'),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as Window & { __airnestNotificationLog?: unknown[] }).__airnestNotificationLog
+              ?.length ?? 0,
+        ),
+      )
+      .toBe(1);
 
     const now = new Date();
     const hour24 = now.getHours();
@@ -516,7 +547,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
               ?.length ?? 0,
         ),
       )
-      .toBe(1);
+      .toBe(2);
   });
 
   test('clean-air plan saves locally and confirms the update', async ({ page }) => {
@@ -547,6 +578,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const community = page.locator('#community');
+    await expect(community).toBeVisible({ timeout: 20000 });
     await community.scrollIntoViewIfNeeded();
 
     await expect(community).toContainText('Group: Not set up');

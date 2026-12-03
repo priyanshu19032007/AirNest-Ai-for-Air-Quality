@@ -1,14 +1,126 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, Copy, ExternalLink, MessageCircle, ShieldAlert } from 'lucide-react';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { isDailyAlertDue } from '@/lib/daily/alertSchedule';
 import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
+import { getLocalDateKey } from '@/lib/daily/checklist';
 import { useAirStore } from '@/store/useAir';
 import { useDailyStore } from '@/store/useDaily';
 import { useProfileStore } from '@/store/useProfile';
 import { DRAFT_UI_LABELS } from '@/lib/i18n';
+
+const REMINDER_TAG = 'airnest-daily-reminder';
+const PERIODIC_SYNC_TAG = 'airnest-daily-reminder';
+
+type TimestampTriggerWindow = Window & {
+  TimestampTrigger?: new (timestamp: number) => unknown;
+};
+
+type ScheduledNotificationOptions = NotificationOptions & { showTrigger: unknown };
+type AirNestNotificationOptions = NotificationOptions & { vibrate?: number[] };
+
+type PeriodicSyncRegistration = ServiceWorkerRegistration & {
+  periodicSync?: {
+    register: (tag: string, options: { minInterval: number }) => Promise<void>;
+    unregister: (tag: string) => Promise<void>;
+  };
+};
+
+function nextReminderTimestamp(time: string): number {
+  const [hour, minute] = time.split(':').map(Number);
+  const next = new Date();
+  next.setHours(hour, minute, 0, 0);
+  if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
+  return next.getTime();
+}
+
+function reminderTagFor(timestamp: number): string {
+  const date = new Date(timestamp);
+  const dateKey = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+  return `${REMINDER_TAG}-${dateKey}`;
+}
+
+async function getReminderRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null;
+  const registration = await navigator.serviceWorker.getRegistration(`${window.location.origin}/`);
+  return registration ? navigator.serviceWorker.ready : null;
+}
+
+function reminderNotificationOptions(body: string, tag = REMINDER_TAG): AirNestNotificationOptions {
+  return {
+    body,
+    icon: '/icons/icon-192.svg',
+    badge: '/icons/icon-192.svg',
+    tag,
+    silent: false,
+    vibrate: [160, 80, 160],
+    data: { url: '/' },
+  };
+}
+
+async function scheduleBackgroundReminder(
+  time: string,
+  title: string,
+  body: string,
+): Promise<{ mode: 'timestamp' | 'periodic' | 'foreground'; detail?: string }> {
+  const registration = await getReminderRegistration();
+  if (!registration) return { mode: 'foreground' };
+
+  const nextAt = nextReminderTimestamp(time);
+  const tag = reminderTagFor(nextAt);
+  registration.active?.postMessage({
+    type: 'AIRNEST_SCHEDULE_REMINDER',
+    schedule: { time, title, body, nextAt, tag },
+  });
+  const currentNotifications = await registration.getNotifications({ tag });
+  currentNotifications.forEach((notification) => notification.close());
+
+  const Trigger = (window as TimestampTriggerWindow).TimestampTrigger;
+  if (Trigger) {
+    try {
+      await registration.showNotification(title, {
+        ...reminderNotificationOptions(body, tag),
+        showTrigger: new Trigger(nextAt),
+      } as ScheduledNotificationOptions);
+      return { mode: 'timestamp' };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Timestamp scheduling was rejected.';
+      const periodicSync = (registration as PeriodicSyncRegistration).periodicSync;
+      if (periodicSync) {
+        try {
+          await periodicSync.register(PERIODIC_SYNC_TAG, { minInterval: 60 * 60 * 1000 });
+          return { mode: 'periodic', detail };
+        } catch (periodicError) {
+          const reason =
+            periodicError instanceof Error ? periodicError.message : 'Periodic sync was rejected.';
+          return { mode: 'foreground', detail: `${detail} ${reason}` };
+        }
+      }
+      return { mode: 'foreground', detail };
+    }
+  }
+
+  const periodicSync = (registration as PeriodicSyncRegistration).periodicSync;
+  if (periodicSync) {
+    try {
+      await periodicSync.register(PERIODIC_SYNC_TAG, { minInterval: 60 * 60 * 1000 });
+      return { mode: 'periodic' };
+    } catch (error) {
+      return {
+        mode: 'foreground',
+        detail: error instanceof Error ? error.message : 'Periodic sync was rejected.',
+      };
+    }
+  }
+
+  return { mode: 'foreground' };
+}
 
 function getClockParts(time24: string) {
   const [rawHour, minute = '00'] = time24.split(':');
@@ -54,6 +166,8 @@ export function DailyAlertCard() {
     () => buildDailyAlertMessage(snapshot, profile, locale),
     [snapshot, profile, locale],
   );
+  const alertRef = useRef(alert);
+  alertRef.current = alert;
   const clockParts = getClockParts(alertNotifyTime);
   const formattedAlertTime = `${clockParts.hour}:${clockParts.minute} ${clockParts.period}`;
 
@@ -71,42 +185,63 @@ export function DailyAlertCard() {
     }
 
     let timer: number | undefined;
+    let checking = false;
+    let stopped = false;
 
-    const checkSchedule = () => {
+    const checkSchedule = async () => {
+      if (checking) return;
+      checking = true;
       if (timer !== undefined) window.clearTimeout(timer);
-      const now = new Date();
-      const currentPermission = Notification.permission;
-      if (currentPermission !== notifyPermission) {
-        setNotifyPermission(currentPermission);
-      }
+      try {
+        const now = new Date();
+        const currentPermission = Notification.permission;
+        if (currentPermission !== notifyPermission) {
+          setNotifyPermission(currentPermission);
+        }
 
-      if (
-        currentPermission === 'granted' &&
-        isDailyAlertDue(now, alertNotifyTime, lastNotifiedDateKey)
-      ) {
-        try {
-          new Notification(`AirNest Morning Alert — ${alert.city}`, {
-            body: `AQI ${alert.usAqi} (${alert.categoryLabel}). ${alert.kidsAdvice}`,
-          });
+        if (
+          currentPermission === 'granted' &&
+          isDailyAlertDue(now, alertNotifyTime, lastNotifiedDateKey)
+        ) {
+          const currentAlert = alertRef.current;
+          const title = `AirNest Morning Alert — ${currentAlert.city}`;
+          const body = `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`;
+          const tag = reminderTagFor(Date.now());
+          const registration = await getReminderRegistration();
+          const alreadyShown = registration ? await registration.getNotifications({ tag }) : [];
+          if (alreadyShown.length === 0) {
+            if (registration) {
+              await registration.showNotification(title, reminderNotificationOptions(body, tag));
+            } else {
+              new Notification(title, reminderNotificationOptions(body, tag));
+            }
+          }
           markNotifiedToday();
           setNotifyHint(`Alert sent for ${formattedAlertTime}.`);
-        } catch {
-          setNotifyHint(
-            'Could not show the alert. Check notification settings and keep AirNest open.',
+        }
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
+        setNotifyHint(`Could not show the alert: ${detail}`);
+      } finally {
+        checking = false;
+        if (!stopped) {
+          timer = window.setTimeout(
+            () => void checkSchedule(),
+            Math.max(1000, 60_000 - (Date.now() % 60_000)),
           );
         }
       }
-
-      timer = window.setTimeout(checkSchedule, Math.max(1000, 60_000 - (Date.now() % 60_000)));
     };
 
-    checkSchedule();
-    window.addEventListener('focus', checkSchedule);
-    document.addEventListener('visibilitychange', checkSchedule);
+    void checkSchedule();
+    const catchUp = () => void checkSchedule();
+    window.addEventListener('focus', catchUp);
+    document.addEventListener('visibilitychange', catchUp);
     return () => {
+      stopped = true;
       if (timer !== undefined) window.clearTimeout(timer);
-      window.removeEventListener('focus', checkSchedule);
-      document.removeEventListener('visibilitychange', checkSchedule);
+      window.removeEventListener('focus', catchUp);
+      document.removeEventListener('visibilitychange', catchUp);
     };
   }, [
     notifySupported,
@@ -114,10 +249,47 @@ export function DailyAlertCard() {
     notifyPermission,
     alertNotifyTime,
     formattedAlertTime,
-    alert,
     lastNotifiedDateKey,
     markNotifiedToday,
   ]);
+
+  useEffect(() => {
+    if (!notifySupported || !alertNotifyEnabled || notifyPermission !== 'granted') return;
+    let cancelled = false;
+    const currentAlert = alertRef.current;
+    void scheduleBackgroundReminder(
+      alertNotifyTime,
+      `AirNest Morning Alert — ${currentAlert.city}`,
+      `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`,
+    )
+      .then(({ mode, detail }) => {
+        if (cancelled) return;
+        if (useDailyStore.getState().lastNotifiedDateKey === getLocalDateKey()) {
+          return;
+        }
+        const backgroundMessage =
+          mode === 'timestamp'
+            ? 'A background reminder is scheduled. Browser and device settings may affect delivery.'
+            : mode === 'periodic'
+              ? 'Background checks are enabled; your browser may deliver them later than scheduled.'
+              : 'This browser can remind you while AirNest is open; closed-tab delivery is not available here.';
+        setNotifyHint(
+          detail
+            ? `${backgroundMessage} ${detail}`
+            : `Reminder set for ${formattedAlertTime}. ${backgroundMessage}`,
+        );
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (useDailyStore.getState().lastNotifiedDateKey === getLocalDateKey()) return;
+        const detail = error instanceof Error ? error.message : 'Background setup failed.';
+        setNotifyHint(`Reminder set for ${formattedAlertTime}. Background setup failed: ${detail}`);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [alertNotifyEnabled, alertNotifyTime, formattedAlertTime, notifyPermission, notifySupported]);
 
   const handleCopy = async () => {
     try {
@@ -134,6 +306,22 @@ export function DailyAlertCard() {
     if (alertNotifyEnabled) {
       setAlertNotifyEnabled(false);
       setNotifyHint(null);
+      try {
+        const registration = await getReminderRegistration();
+        registration?.active?.postMessage({ type: 'AIRNEST_CANCEL_REMINDER' });
+        if (registration) {
+          const notifications = await registration.getNotifications();
+          notifications
+            .filter((notification) => notification.tag.startsWith(REMINDER_TAG))
+            .forEach((notification) => notification.close());
+          await (registration as PeriodicSyncRegistration).periodicSync?.unregister(
+            PERIODIC_SYNC_TAG,
+          );
+        }
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'Background cancel failed.';
+        setNotifyHint(`Reminder turned off, but a scheduled notification may remain: ${detail}`);
+      }
       return;
     }
 
@@ -152,8 +340,8 @@ export function DailyAlertCard() {
       setAlertNotifyEnabled(true);
       setNotifyHint(
         locale === 'hi'
-          ? `यह टैब खुला रहने पर ${formattedAlertTime} बजे सूचना दी जाएगी।`
-          : `Reminder set for ${formattedAlertTime}. Keep AirNest open in a browser tab.`,
+          ? `${formattedAlertTime} के लिए रिमाइंडर सेट है। बैकग्राउंड सूचना ब्राउज़र और डिवाइस समर्थन पर निर्भर करती है।`
+          : `Reminder set for ${formattedAlertTime}. Background delivery depends on browser and device support.`,
       );
     } else {
       setAlertNotifyEnabled(false);
@@ -162,6 +350,50 @@ export function DailyAlertCard() {
           ? 'ब्राउज़र में सूचना की अनुमति बंद है।'
           : 'Notification permission was denied in browser settings.',
       );
+    }
+  };
+
+  const handleTestNotification = async () => {
+    if (!notifySupported) return;
+    let permission = Notification.permission;
+    if (permission === 'default') {
+      try {
+        permission = await Notification.requestPermission();
+        setNotifyPermission(permission);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : 'Permission request failed.';
+        setNotifyHint(`Could not request notification permission: ${detail}`);
+        return;
+      }
+    }
+    if (permission !== 'granted') {
+      setNotifyHint('Allow notifications in your browser settings to send a test.');
+      return;
+    }
+
+    try {
+      const registration = await getReminderRegistration();
+      if (registration) {
+        await registration.showNotification(
+          'AirNest test notification',
+          reminderNotificationOptions(
+            'Notifications are working on this device.',
+            'airnest-test-notification',
+          ),
+        );
+      } else {
+        new Notification(
+          'AirNest test notification',
+          reminderNotificationOptions(
+            'Notifications are working on this device.',
+            'airnest-test-notification',
+          ),
+        );
+      }
+      setNotifyHint('Test notification sent. Check your device notification center.');
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
+      setNotifyHint(`Could not send the test notification: ${detail}`);
     }
   };
 
@@ -309,15 +541,28 @@ export function DailyAlertCard() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleToggleNotify()}
-                aria-pressed={alertNotifyEnabled}
-                className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/15 px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
-              >
-                {alertNotifyEnabled ? 'Reminder On' : 'Notify Me'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleNotify()}
+                  aria-pressed={alertNotifyEnabled}
+                  className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/15 px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                >
+                  {alertNotifyEnabled ? 'Reminder On' : 'Notify Me'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleTestNotification()}
+                  className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/10 px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                >
+                  Test Notification
+                </button>
+              </div>
             </div>
+            <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+              Background delivery depends on browser and device support; AirNest checks again when
+              you return.
+            </p>
             {notifyHint && (
               <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{notifyHint}</p>
             )}
