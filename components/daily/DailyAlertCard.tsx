@@ -13,6 +13,8 @@ import { DRAFT_UI_LABELS } from '@/lib/i18n';
 
 const REMINDER_TAG = 'airnest-daily-reminder';
 const PERIODIC_SYNC_TAG = 'airnest-daily-reminder';
+const REMINDER_TARGET_KEY = 'airnest-daily-reminder-target-epoch-ms';
+const REMINDER_DELIVERED_KEY = 'airnest-daily-reminder-delivered-epoch-ms';
 
 type TimestampTriggerWindow = Window & {
   TimestampTrigger?: new (timestamp: number) => unknown;
@@ -48,8 +50,22 @@ function reminderTagFor(timestamp: number): string {
 
 async function getReminderRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
-  await navigator.serviceWorker.register('/sw.js');
-  return navigator.serviceWorker.ready;
+  const registration = await navigator.serviceWorker.register('/sw.js');
+  let timeout: number | undefined;
+  try {
+    const readyRegistration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<ServiceWorkerRegistration>((resolve) => {
+        timeout = window.setTimeout(() => resolve(registration), 3000);
+      }),
+    ]);
+    if (!readyRegistration.active) {
+      throw new Error('Service Worker did not become active within 3 seconds.');
+    }
+    return readyRegistration;
+  } finally {
+    if (timeout !== undefined) window.clearTimeout(timeout);
+  }
 }
 
 function reminderNotificationOptions(body: string, tag = REMINDER_TAG): AirNestNotificationOptions {
@@ -64,29 +80,81 @@ function reminderNotificationOptions(body: string, tag = REMINDER_TAG): AirNestN
   };
 }
 
+function reminderTargetTimestamp(time: string, lastNotifiedDateKey: string | null): number {
+  const [hour, minute] = time.split(':').map(Number);
+  const now = new Date();
+  if (isDailyAlertDue(now, time, lastNotifiedDateKey)) {
+    const target = new Date(now);
+    target.setHours(hour, minute, 0, 0);
+    return target.getTime();
+  }
+  return nextReminderTimestamp(time);
+}
+
+function getStoredReminderTarget(time: string, lastNotifiedDateKey: string | null): number {
+  const storedTarget = window.localStorage.getItem(REMINDER_TARGET_KEY);
+  const targetEpochMs = Number(storedTarget);
+  const [hour, minute] = time.split(':').map(Number);
+  if (storedTarget && Number.isSafeInteger(targetEpochMs) && targetEpochMs > 0) {
+    const target = new Date(targetEpochMs);
+    const alreadyDelivered = window.localStorage.getItem(REMINDER_DELIVERED_KEY) === storedTarget;
+    const isPastReminderForToday =
+      targetEpochMs <= Date.now() && lastNotifiedDateKey === getLocalDateKey();
+    if (
+      target.getHours() === hour &&
+      target.getMinutes() === minute &&
+      !alreadyDelivered &&
+      !isPastReminderForToday
+    ) {
+      return targetEpochMs;
+    }
+  }
+
+  const nextTarget = reminderTargetTimestamp(time, lastNotifiedDateKey);
+  window.localStorage.setItem(REMINDER_TARGET_KEY, String(nextTarget));
+  return nextTarget;
+}
+
+function postReminderSchedule(
+  registration: ServiceWorkerRegistration,
+  time: string,
+  title: string,
+  body: string,
+  targetEpochMs: number,
+): void {
+  registration.active?.postMessage({
+    type: 'AIRNEST_SCHEDULE_REMINDER',
+    schedule: {
+      time,
+      title,
+      body,
+      targetEpochMs,
+      nextAt: targetEpochMs,
+      tag: reminderTagFor(targetEpochMs),
+    },
+  });
+}
+
 async function scheduleBackgroundReminder(
   time: string,
   title: string,
   body: string,
 ): Promise<{ mode: 'timestamp' | 'periodic' | 'foreground'; detail?: string }> {
+  const targetEpochMs = getStoredReminderTarget(time, useDailyStore.getState().lastNotifiedDateKey);
   const registration = await getReminderRegistration();
   if (!registration) return { mode: 'foreground' };
 
-  const nextAt = nextReminderTimestamp(time);
-  const tag = reminderTagFor(nextAt);
-  registration.active?.postMessage({
-    type: 'AIRNEST_SCHEDULE_REMINDER',
-    schedule: { time, title, body, nextAt, tag },
-  });
+  const tag = reminderTagFor(targetEpochMs);
+  postReminderSchedule(registration, time, title, body, targetEpochMs);
   const currentNotifications = await registration.getNotifications({ tag });
   currentNotifications.forEach((notification) => notification.close());
 
   const Trigger = (window as TimestampTriggerWindow).TimestampTrigger;
-  if (Trigger) {
+  if (Trigger && targetEpochMs > Date.now()) {
     try {
       await registration.showNotification(title, {
         ...reminderNotificationOptions(body, tag),
-        showTrigger: new Trigger(nextAt),
+        showTrigger: new Trigger(targetEpochMs),
       } as ScheduledNotificationOptions);
       return { mode: 'timestamp' };
     } catch (error) {
@@ -161,6 +229,7 @@ export function DailyAlertCard() {
   const [notifySupported, setNotifySupported] = useState(false);
   const [notifyPermission, setNotifyPermission] = useState<NotificationPermission>('default');
   const [notifyHint, setNotifyHint] = useState<string | null>(null);
+  const [testNotificationStatus, setTestNotificationStatus] = useState<string | null>(null);
 
   const alert = useMemo(
     () => buildDailyAlertMessage(snapshot, profile, locale),
@@ -184,14 +253,11 @@ export function DailyAlertCard() {
       return;
     }
 
-    let timer: number | undefined;
     let checking = false;
-    let stopped = false;
 
     const checkSchedule = async () => {
       if (checking) return;
       checking = true;
-      if (timer !== undefined) window.clearTimeout(timer);
       try {
         const now = new Date();
         const currentPermission = Notification.permission;
@@ -199,14 +265,17 @@ export function DailyAlertCard() {
           setNotifyPermission(currentPermission);
         }
 
+        const targetEpochMs = getStoredReminderTarget(alertNotifyTime, lastNotifiedDateKey);
+        const targetValue = String(targetEpochMs);
         if (
           currentPermission === 'granted' &&
-          isDailyAlertDue(now, alertNotifyTime, lastNotifiedDateKey)
+          now.getTime() >= targetEpochMs &&
+          window.localStorage.getItem(REMINDER_DELIVERED_KEY) !== targetValue
         ) {
           const currentAlert = alertRef.current;
           const title = `AirNest Morning Alert — ${currentAlert.city}`;
           const body = `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`;
-          const tag = reminderTagFor(Date.now());
+          const tag = reminderTagFor(targetEpochMs);
           const registration = await getReminderRegistration();
           const alreadyShown = registration ? await registration.getNotifications({ tag }) : [];
           if (alreadyShown.length === 0) {
@@ -216,7 +285,13 @@ export function DailyAlertCard() {
               new Notification(title, reminderNotificationOptions(body, tag));
             }
           }
+          window.localStorage.setItem(REMINDER_DELIVERED_KEY, targetValue);
           markNotifiedToday();
+          window.localStorage.setItem(
+            REMINDER_TARGET_KEY,
+            String(nextReminderTimestamp(alertNotifyTime)),
+          );
+          await scheduleBackgroundReminder(alertNotifyTime, title, body);
           setNotifyHint(`Alert sent for ${formattedAlertTime}.`);
         }
       } catch (error) {
@@ -224,22 +299,16 @@ export function DailyAlertCard() {
         setNotifyHint(`Could not show the alert: ${detail}`);
       } finally {
         checking = false;
-        if (!stopped) {
-          timer = window.setTimeout(
-            () => void checkSchedule(),
-            Math.max(1000, 60_000 - (Date.now() % 60_000)),
-          );
-        }
       }
     };
 
     void checkSchedule();
+    const interval = window.setInterval(() => void checkSchedule(), 15_000);
     const catchUp = () => void checkSchedule();
     window.addEventListener('focus', catchUp);
     document.addEventListener('visibilitychange', catchUp);
     return () => {
-      stopped = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      window.clearInterval(interval);
       window.removeEventListener('focus', catchUp);
       document.removeEventListener('visibilitychange', catchUp);
     };
@@ -307,6 +376,8 @@ export function DailyAlertCard() {
       setAlertNotifyEnabled(false);
       setNotifyHint(null);
       try {
+        window.localStorage.removeItem(REMINDER_TARGET_KEY);
+        window.localStorage.removeItem(REMINDER_DELIVERED_KEY);
         const registration = await getReminderRegistration();
         registration?.active?.postMessage({ type: 'AIRNEST_CANCEL_REMINDER' });
         if (registration) {
@@ -355,45 +426,47 @@ export function DailyAlertCard() {
 
   const handleTestNotification = async () => {
     if (!notifySupported) return;
-    let permission = Notification.permission;
-    if (permission === 'default') {
+    setTestNotificationStatus('Sending test notification…');
+    if (Notification.permission !== 'granted') {
+      let permission: NotificationPermission;
       try {
         permission = await Notification.requestPermission();
         setNotifyPermission(permission);
       } catch (error) {
         const detail = error instanceof Error ? error.message : 'Permission request failed.';
-        setNotifyHint(`Could not request notification permission: ${detail}`);
+        setTestNotificationStatus(`Permission request failed: ${detail}`);
+        return;
+      }
+      if (permission !== 'granted') {
+        setTestNotificationStatus('Permission blocked in browser settings');
         return;
       }
     }
-    if (permission !== 'granted') {
-      setNotifyHint('Allow notifications in your browser settings to send a test.');
+
+    let registration: ServiceWorkerRegistration | null;
+    try {
+      registration = await getReminderRegistration();
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
+      setTestNotificationStatus(`Service Worker failed to register: ${detail}`);
       return;
     }
 
     try {
-      const registration = await getReminderRegistration();
+      const options: NotificationOptions = {
+        body: 'Notifications are active!',
+        icon: '/favicon.ico',
+        tag: 'airnest-test',
+      };
       if (registration) {
-        await registration.showNotification(
-          'AirNest test notification',
-          reminderNotificationOptions(
-            'Notifications are working on this device.',
-            'airnest-test-notification',
-          ),
-        );
+        await registration.showNotification('AirNest Test', options);
       } else {
-        new Notification(
-          'AirNest test notification',
-          reminderNotificationOptions(
-            'Notifications are working on this device.',
-            'airnest-test-notification',
-          ),
-        );
+        new Notification('AirNest Test', options);
       }
-      setNotifyHint('Test notification sent. Check your device notification center.');
+      setTestNotificationStatus('Test notification sent!');
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
-      setNotifyHint(`Could not send the test notification: ${detail}`);
+      setTestNotificationStatus(`Could not send the test notification: ${detail}`);
     }
   };
 
@@ -550,18 +623,28 @@ export function DailyAlertCard() {
                 >
                   {alertNotifyEnabled ? 'Reminder On' : 'Notify Me'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleTestNotification()}
-                  className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/10 px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
-                >
-                  Test Notification
-                </button>
+                <div className="flex flex-col items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleTestNotification()}
+                    className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/10 px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                  >
+                    Test Notification
+                  </button>
+                  {testNotificationStatus && (
+                    <p
+                      role="status"
+                      className="max-w-56 text-center text-[11px] text-[var(--text-muted)]"
+                    >
+                      {testNotificationStatus}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
             <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-              Background delivery depends on browser and device support; AirNest checks again when
-              you return.
+              Fires automatically while AirNest is open or in the background; if fully closed,
+              delivers as soon as you reopen.
             </p>
             {notifyHint && (
               <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{notifyHint}</p>

@@ -477,15 +477,31 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
   test('scheduled browser alerts fire once after permission is granted', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.removeItem('airnest-daily-v1');
+      window.localStorage.removeItem('airnest-daily-reminder-target-epoch-ms');
+      window.localStorage.removeItem('airnest-daily-reminder-delivered-epoch-ms');
       const notificationLog: { title: string; body: string }[] = [];
+      const permissionRequests: number[] = [];
       (
         window as Window & {
           __airnestNotificationLog?: { title: string; body: string }[];
+          __airnestPermissionRequests?: number[];
+          __airnestReminderTarget?: number;
         }
       ).__airnestNotificationLog = notificationLog;
+      (
+        window as Window & {
+          __airnestPermissionRequests?: number[];
+        }
+      ).__airnestPermissionRequests = permissionRequests;
 
       class MockNotification {
-        static permission: NotificationPermission = 'granted';
+        static permission: NotificationPermission = 'default';
+
+        static async requestPermission() {
+          permissionRequests.push(1);
+          MockNotification.permission = 'granted';
+          return 'granted' as NotificationPermission;
+        }
 
         constructor(title: string, options?: NotificationOptions) {
           notificationLog.push({ title, body: options?.body ?? '' });
@@ -497,7 +513,15 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         value: MockNotification,
       });
       const registration = {
-        active: { postMessage: () => {} },
+        active: {
+          postMessage: (message: { schedule?: { targetEpochMs: number } }) => {
+            (
+              window as Window & {
+                __airnestReminderTarget?: number;
+              }
+            ).__airnestReminderTarget = message.schedule?.targetEpochMs;
+          },
+        },
         getNotifications: async () => [],
         showNotification: async (title: string, options?: NotificationOptions) => {
           notificationLog.push({ title, body: options?.body ?? '' });
@@ -520,9 +544,16 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     const notifyButton = page.getByRole('button', { name: 'Notify Me' });
     await expect(notifyButton).toBeVisible();
     await page.getByRole('button', { name: 'Test Notification' }).click();
-    await expect(
-      page.getByText('Test notification sent. Check your device notification center.'),
-    ).toBeVisible();
+    await expect(page.getByText('Test notification sent!')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as Window & { __airnestPermissionRequests?: number[] })
+              .__airnestPermissionRequests?.length ?? 0,
+        ),
+      )
+      .toBe(1);
     await expect
       .poll(() =>
         page.evaluate(
@@ -544,6 +575,15 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await timeGroup.getByLabel('Alert AM or PM').selectOption(hour24 >= 12 ? 'PM' : 'AM');
     await notifyButton.click();
     await expect(page.getByText(`Alert sent for ${scheduledTime}.`)).toBeVisible();
+    const reminderState = await page.evaluate(() => ({
+      target: Number(localStorage.getItem('airnest-daily-reminder-target-epoch-ms')),
+      delivered: Number(localStorage.getItem('airnest-daily-reminder-delivered-epoch-ms')),
+      workerTarget: (window as Window & { __airnestReminderTarget?: number })
+        .__airnestReminderTarget,
+    }));
+    expect(reminderState.target).toBeGreaterThan(Date.now());
+    expect(reminderState.delivered).toBeGreaterThan(0);
+    expect(reminderState.workerTarget).toBe(reminderState.target);
 
     await page.evaluate(() => {
       window.dispatchEvent(new Event('focus'));

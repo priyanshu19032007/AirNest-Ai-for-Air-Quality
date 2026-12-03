@@ -53,20 +53,22 @@ self.addEventListener('periodicsync', (event) => {
   event.waitUntil(
     (async () => {
       const schedule = await getReminder();
-      if (!schedule || schedule.nextAt > Date.now()) return;
+      const targetEpochMs = schedule?.targetEpochMs ?? schedule?.nextAt;
+      if (!schedule || targetEpochMs > Date.now()) return;
 
       await self.registration.showNotification(schedule.title, {
         body: schedule.body,
         icon: '/icons/icon-192.svg',
-        tag: schedule.tag || reminderTagFor(schedule.nextAt),
+        tag: schedule.tag || reminderTagFor(targetEpochMs),
         renotify: false,
         silent: false,
         vibrate: [160, 80, 160],
         data: { url: '/' },
       });
 
-      schedule.nextAt = nextOccurrence(schedule.time);
-      schedule.tag = reminderTagFor(schedule.nextAt);
+      schedule.targetEpochMs = nextOccurrence(schedule.time);
+      schedule.nextAt = schedule.targetEpochMs;
+      schedule.tag = reminderTagFor(schedule.targetEpochMs);
       await saveReminder(schedule);
     })(),
   );
