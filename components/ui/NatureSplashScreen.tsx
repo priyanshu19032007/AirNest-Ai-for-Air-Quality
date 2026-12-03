@@ -60,7 +60,7 @@ export function NatureSplashScreen({ onComplete }: { onComplete: () => void }) {
   const thought = useRef(NATURE_THOUGHTS[Math.floor(Math.random() * NATURE_THOUGHTS.length)]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setExiting(true), 2350);
+    const timer = window.setTimeout(() => setExiting(true), 5350);
     return () => window.clearTimeout(timer);
   }, []);
 

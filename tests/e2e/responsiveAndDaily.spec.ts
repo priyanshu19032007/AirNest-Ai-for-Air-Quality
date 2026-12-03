@@ -496,9 +496,19 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         configurable: true,
         value: MockNotification,
       });
+      const registration = {
+        active: { postMessage: () => {} },
+        getNotifications: async () => [],
+        showNotification: async (title: string, options?: NotificationOptions) => {
+          notificationLog.push({ title, body: options?.body ?? '' });
+        },
+      };
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
-        value: { getRegistration: async () => null },
+        value: {
+          register: async () => registration,
+          ready: Promise.resolve(registration),
+        },
       });
     });
 

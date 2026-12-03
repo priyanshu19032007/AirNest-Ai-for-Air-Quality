@@ -48,8 +48,8 @@ function reminderTagFor(timestamp: number): string {
 
 async function getReminderRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
-  const registration = await navigator.serviceWorker.getRegistration(`${window.location.origin}/`);
-  return registration ? navigator.serviceWorker.ready : null;
+  await navigator.serviceWorker.register('/sw.js');
+  return navigator.serviceWorker.ready;
 }
 
 function reminderNotificationOptions(body: string, tag = REMINDER_TAG): AirNestNotificationOptions {
