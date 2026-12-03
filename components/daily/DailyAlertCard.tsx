@@ -48,23 +48,68 @@ function reminderTagFor(timestamp: number): string {
   return `${REMINDER_TAG}-${dateKey}`;
 }
 
-async function getReminderRegistration(): Promise<ServiceWorkerRegistration | null> {
+async function getReminderRegistration(
+  cachedRegistration: ServiceWorkerRegistration | null,
+): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
-  const registration = await navigator.serviceWorker.register('/sw.js');
-  let timeout: number | undefined;
-  try {
-    const readyRegistration = await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<ServiceWorkerRegistration>((resolve) => {
-        timeout = window.setTimeout(() => resolve(registration), 3000);
-      }),
-    ]);
-    if (!readyRegistration.active) {
-      throw new Error('Service Worker did not become active within 3 seconds.');
+  const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+  return registration ?? cachedRegistration;
+}
+
+function isMobileBrowser(): boolean {
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+async function waitForActiveRegistration(
+  registration: ServiceWorkerRegistration,
+): Promise<ServiceWorkerRegistration | null> {
+  if (registration.active) return registration;
+  if (!isMobileBrowser()) return null;
+
+  const worker = registration.installing ?? registration.waiting;
+  if (!worker) return null;
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      window.clearTimeout(timeout);
+      worker.removeEventListener('statechange', checkState);
+      resolve(registration.active ? registration : null);
+    };
+    const checkState = () => {
+      if (registration.active || worker.state === 'redundant') finish();
+    };
+    worker.addEventListener('statechange', checkState);
+    const timeout = window.setTimeout(finish, 1000);
+    checkState();
+  });
+}
+
+async function showReminderNotification(
+  registration: ServiceWorkerRegistration | null,
+  title: string,
+  options: NotificationOptions,
+): Promise<void> {
+  if (registration?.active) {
+    await registration.showNotification(title, options);
+    return;
+  }
+
+  if (isMobileBrowser()) {
+    const activeRegistration = registration ? await waitForActiveRegistration(registration) : null;
+    if (!activeRegistration) {
+      throw new Error('Service Worker is not active; mobile notifications are unavailable.');
     }
-    return readyRegistration;
-  } finally {
-    if (timeout !== undefined) window.clearTimeout(timeout);
+    await activeRegistration.showNotification(title, options);
+    return;
+  }
+
+  try {
+    new Notification(title, options);
+  } catch (error) {
+    throw error;
   }
 }
 
@@ -139,27 +184,30 @@ async function scheduleBackgroundReminder(
   time: string,
   title: string,
   body: string,
+  cachedRegistration: ServiceWorkerRegistration | null,
 ): Promise<{ mode: 'timestamp' | 'periodic' | 'foreground'; detail?: string }> {
   const targetEpochMs = getStoredReminderTarget(time, useDailyStore.getState().lastNotifiedDateKey);
-  const registration = await getReminderRegistration();
+  const registration = await getReminderRegistration(cachedRegistration);
   if (!registration) return { mode: 'foreground' };
+  const activeRegistration = await waitForActiveRegistration(registration);
+  if (!activeRegistration) return { mode: 'foreground' };
 
   const tag = reminderTagFor(targetEpochMs);
-  postReminderSchedule(registration, time, title, body, targetEpochMs);
-  const currentNotifications = await registration.getNotifications({ tag });
+  postReminderSchedule(activeRegistration, time, title, body, targetEpochMs);
+  const currentNotifications = await activeRegistration.getNotifications({ tag });
   currentNotifications.forEach((notification) => notification.close());
 
   const Trigger = (window as TimestampTriggerWindow).TimestampTrigger;
   if (Trigger && targetEpochMs > Date.now()) {
     try {
-      await registration.showNotification(title, {
+      await activeRegistration.showNotification(title, {
         ...reminderNotificationOptions(body, tag),
         showTrigger: new Trigger(targetEpochMs),
       } as ScheduledNotificationOptions);
       return { mode: 'timestamp' };
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Timestamp scheduling was rejected.';
-      const periodicSync = (registration as PeriodicSyncRegistration).periodicSync;
+      const periodicSync = (activeRegistration as PeriodicSyncRegistration).periodicSync;
       if (periodicSync) {
         try {
           await periodicSync.register(PERIODIC_SYNC_TAG, { minInterval: 60 * 60 * 1000 });
@@ -174,7 +222,7 @@ async function scheduleBackgroundReminder(
     }
   }
 
-  const periodicSync = (registration as PeriodicSyncRegistration).periodicSync;
+  const periodicSync = (activeRegistration as PeriodicSyncRegistration).periodicSync;
   if (periodicSync) {
     try {
       await periodicSync.register(PERIODIC_SYNC_TAG, { minInterval: 60 * 60 * 1000 });
@@ -230,6 +278,9 @@ export function DailyAlertCard() {
   const [notifyPermission, setNotifyPermission] = useState<NotificationPermission>('default');
   const [notifyHint, setNotifyHint] = useState<string | null>(null);
   const [testNotificationStatus, setTestNotificationStatus] = useState<string | null>(null);
+  const reminderRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const registrationStartedRef = useRef(false);
+  const registrationErrorRef = useRef<string | null>(null);
 
   const alert = useMemo(
     () => buildDailyAlertMessage(snapshot, profile, locale),
@@ -239,6 +290,21 @@ export function DailyAlertCard() {
   alertRef.current = alert;
   const clockParts = getClockParts(alertNotifyTime);
   const formattedAlertTime = `${clockParts.hour}:${clockParts.minute} ${clockParts.period}`;
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator) || registrationStartedRef.current) return;
+    registrationStartedRef.current = true;
+    void navigator.serviceWorker
+      .register('/sw.js')
+      .then((registration) => {
+        reminderRegistrationRef.current = registration;
+        registrationErrorRef.current = null;
+      })
+      .catch((error: unknown) => {
+        registrationErrorRef.current =
+          error instanceof Error ? error.message : 'Service Worker registration failed.';
+      });
+  }, []);
 
   useEffect(() => {
     const supported = typeof window !== 'undefined' && 'Notification' in window;
@@ -276,14 +342,15 @@ export function DailyAlertCard() {
           const title = `AirNest Morning Alert — ${currentAlert.city}`;
           const body = `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`;
           const tag = reminderTagFor(targetEpochMs);
-          const registration = await getReminderRegistration();
+          const registration = await getReminderRegistration(reminderRegistrationRef.current);
+          if (registration) reminderRegistrationRef.current = registration;
           const alreadyShown = registration ? await registration.getNotifications({ tag }) : [];
           if (alreadyShown.length === 0) {
-            if (registration) {
-              await registration.showNotification(title, reminderNotificationOptions(body, tag));
-            } else {
-              new Notification(title, reminderNotificationOptions(body, tag));
-            }
+            await showReminderNotification(
+              registration,
+              title,
+              reminderNotificationOptions(body, tag),
+            );
           }
           window.localStorage.setItem(REMINDER_DELIVERED_KEY, targetValue);
           markNotifiedToday();
@@ -291,7 +358,12 @@ export function DailyAlertCard() {
             REMINDER_TARGET_KEY,
             String(nextReminderTimestamp(alertNotifyTime)),
           );
-          await scheduleBackgroundReminder(alertNotifyTime, title, body);
+          await scheduleBackgroundReminder(
+            alertNotifyTime,
+            title,
+            body,
+            reminderRegistrationRef.current,
+          );
           setNotifyHint(`Alert sent for ${formattedAlertTime}.`);
         }
       } catch (error) {
@@ -330,6 +402,7 @@ export function DailyAlertCard() {
       alertNotifyTime,
       `AirNest Morning Alert — ${currentAlert.city}`,
       `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`,
+      reminderRegistrationRef.current,
     )
       .then(({ mode, detail }) => {
         if (cancelled) return;
@@ -378,7 +451,8 @@ export function DailyAlertCard() {
       try {
         window.localStorage.removeItem(REMINDER_TARGET_KEY);
         window.localStorage.removeItem(REMINDER_DELIVERED_KEY);
-        const registration = await getReminderRegistration();
+        const registration = await getReminderRegistration(reminderRegistrationRef.current);
+        if (registration) reminderRegistrationRef.current = registration;
         registration?.active?.postMessage({ type: 'AIRNEST_CANCEL_REMINDER' });
         if (registration) {
           const notifications = await registration.getNotifications();
@@ -445,7 +519,8 @@ export function DailyAlertCard() {
 
     let registration: ServiceWorkerRegistration | null;
     try {
-      registration = await getReminderRegistration();
+      registration = await getReminderRegistration(reminderRegistrationRef.current);
+      if (registration) reminderRegistrationRef.current = registration;
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
       setTestNotificationStatus(`Service Worker failed to register: ${detail}`);
@@ -458,11 +533,13 @@ export function DailyAlertCard() {
         icon: '/favicon.ico',
         tag: 'airnest-test',
       };
-      if (registration) {
-        await registration.showNotification('AirNest Test', options);
-      } else {
-        new Notification('AirNest Test', options);
+      if (!registration && 'serviceWorker' in navigator && isMobileBrowser()) {
+        setTestNotificationStatus(
+          `Service Worker failed to register: ${registrationErrorRef.current ?? 'No registration is available.'}`,
+        );
+        return;
       }
+      await showReminderNotification(registration, 'AirNest Test', options);
       setTestNotificationStatus('Test notification sent!');
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Notification delivery failed.';

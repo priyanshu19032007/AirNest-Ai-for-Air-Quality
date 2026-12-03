@@ -531,6 +531,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         configurable: true,
         value: {
           register: async () => registration,
+          getRegistration: async () => registration,
           ready: Promise.resolve(registration),
         },
       });
