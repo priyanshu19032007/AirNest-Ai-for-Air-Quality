@@ -546,6 +546,11 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await expect(notifyButton).toBeVisible();
     await page.getByRole('button', { name: 'Test Notification' }).click();
     await expect(page.getByText('Test notification sent!')).toBeVisible();
+    const reminderBanner = page
+      .getByRole('alert')
+      .filter({ hasText: 'Test notification: Notifications are active!' });
+    await expect(reminderBanner).toBeVisible();
+    await reminderBanner.getByRole('button', { name: 'Dismiss reminder alert' }).click();
     await expect
       .poll(() =>
         page.evaluate(
@@ -564,6 +569,25 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         ),
       )
       .toBe(1);
+
+    await timeGroup.getByLabel('Alert hour').selectOption('12');
+    await timeGroup.getByLabel('Alert minute').selectOption('00');
+    await timeGroup.getByLabel('Alert AM or PM').selectOption('AM');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem('airnest-daily-v1') ?? '{}').state?.alertNotifyTime,
+        ),
+      )
+      .toBe('00:00');
+    await timeGroup.getByLabel('Alert AM or PM').selectOption('PM');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem('airnest-daily-v1') ?? '{}').state?.alertNotifyTime,
+        ),
+      )
+      .toBe('12:00');
 
     const now = new Date();
     const hour24 = now.getHours();

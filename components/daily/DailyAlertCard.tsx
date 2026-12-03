@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, Copy, ExternalLink, MessageCircle, ShieldAlert } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Bell, Check, Copy, ExternalLink, MessageCircle, ShieldAlert, X } from 'lucide-react';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { isDailyAlertDue } from '@/lib/daily/alertSchedule';
 import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
@@ -64,27 +65,16 @@ function isMobileBrowser(): boolean {
 }
 
 async function waitForActiveRegistration(
-  registration: ServiceWorkerRegistration,
+  registration: ServiceWorkerRegistration | null,
 ): Promise<ServiceWorkerRegistration | null> {
-  if (registration.active) return registration;
-  if (!isMobileBrowser()) return null;
+  if (registration?.active) return registration;
+  if (!isMobileBrowser() || !('serviceWorker' in navigator)) return null;
 
-  const worker = registration.installing ?? registration.waiting;
-  if (!worker) return null;
-
-  return new Promise((resolve) => {
-    const finish = () => {
-      window.clearTimeout(timeout);
-      worker.removeEventListener('statechange', checkState);
-      resolve(registration.active ? registration : null);
-    };
-    const checkState = () => {
-      if (registration.active || worker.state === 'redundant') finish();
-    };
-    worker.addEventListener('statechange', checkState);
-    const timeout = window.setTimeout(finish, 1000);
-    checkState();
-  });
+  const readyRegistration = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 600)),
+  ]);
+  return readyRegistration?.active ? readyRegistration : registration?.active ? registration : null;
 }
 
 async function showReminderNotification(
@@ -98,7 +88,7 @@ async function showReminderNotification(
   }
 
   if (isMobileBrowser()) {
-    const activeRegistration = registration ? await waitForActiveRegistration(registration) : null;
+    const activeRegistration = await waitForActiveRegistration(registration);
     if (!activeRegistration) {
       throw new Error('Service Worker is not active; mobile notifications are unavailable.');
     }
@@ -123,6 +113,44 @@ function reminderNotificationOptions(body: string, tag = REMINDER_TAG): AirNestN
     vibrate: [160, 80, 160],
     data: { url: '/' },
   };
+}
+
+function activateReminderAudio(audioContextRef: React.MutableRefObject<AudioContext | null>): void {
+  if (!('AudioContext' in window)) return;
+  try {
+    const context = audioContextRef.current ?? new window.AudioContext();
+    audioContextRef.current = context;
+    void context.resume().catch(() => false);
+  } catch {
+    return;
+  }
+}
+
+async function playReminderChime(
+  audioContextRef: React.MutableRefObject<AudioContext | null>,
+): Promise<boolean> {
+  if (!('AudioContext' in window)) return false;
+  try {
+    const context = audioContextRef.current ?? new window.AudioContext();
+    audioContextRef.current = context;
+    await context.resume();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = context.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(660, start);
+    oscillator.frequency.setValueAtTime(880, start + 0.14);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.035, start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.48);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.5);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function reminderTargetTimestamp(time: string, lastNotifiedDateKey: string | null): number {
@@ -288,14 +316,16 @@ export function DailyAlertCard() {
   );
   const alertRef = useRef(alert);
   alertRef.current = alert;
+  const audioContextRef = useRef<AudioContext | null>(null);
   const clockParts = getClockParts(alertNotifyTime);
   const formattedAlertTime = `${clockParts.hour}:${clockParts.minute} ${clockParts.period}`;
+  const [reminderBanner, setReminderBanner] = useState<string | null>(null);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator) || registrationStartedRef.current) return;
     registrationStartedRef.current = true;
     void navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { updateViaCache: 'none' })
       .then((registration) => {
         reminderRegistrationRef.current = registration;
         registrationErrorRef.current = null;
@@ -358,6 +388,14 @@ export function DailyAlertCard() {
             REMINDER_TARGET_KEY,
             String(nextReminderTimestamp(alertNotifyTime)),
           );
+          setReminderBanner(`${title}: ${body}`);
+          void playReminderChime(audioContextRef).then((played) => {
+            if (!played) {
+              setNotifyHint(
+                'In-app reminder is visible; the browser could not play the audio chime.',
+              );
+            }
+          });
           await scheduleBackgroundReminder(
             alertNotifyTime,
             title,
@@ -375,7 +413,7 @@ export function DailyAlertCard() {
     };
 
     void checkSchedule();
-    const interval = window.setInterval(() => void checkSchedule(), 15_000);
+    const interval = window.setInterval(() => void checkSchedule(), 1_000);
     const catchUp = () => void checkSchedule();
     window.addEventListener('focus', catchUp);
     document.addEventListener('visibilitychange', catchUp);
@@ -445,6 +483,7 @@ export function DailyAlertCard() {
 
   const handleToggleNotify = async () => {
     if (!notifySupported) return;
+    setTestNotificationStatus(null);
     if (alertNotifyEnabled) {
       setAlertNotifyEnabled(false);
       setNotifyHint(null);
@@ -470,8 +509,9 @@ export function DailyAlertCard() {
       return;
     }
 
+    activateReminderAudio(audioContextRef);
     let perm = Notification.permission;
-    if (perm === 'default') {
+    if (perm !== 'granted') {
       try {
         perm = await Notification.requestPermission();
         setNotifyPermission(perm);
@@ -500,6 +540,7 @@ export function DailyAlertCard() {
 
   const handleTestNotification = async () => {
     if (!notifySupported) return;
+    activateReminderAudio(audioContextRef);
     setTestNotificationStatus('Sending test notification…');
     if (Notification.permission !== 'granted') {
       let permission: NotificationPermission;
@@ -541,6 +582,12 @@ export function DailyAlertCard() {
       }
       await showReminderNotification(registration, 'AirNest Test', options);
       setTestNotificationStatus('Test notification sent!');
+      setReminderBanner('Test notification: Notifications are active!');
+      void playReminderChime(audioContextRef).then((played) => {
+        if (!played) {
+          setNotifyHint('The in-app alert is visible; the browser could not play the audio chime.');
+        }
+      });
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
       setTestNotificationStatus(`Could not send the test notification: ${detail}`);
@@ -556,6 +603,26 @@ export function DailyAlertCard() {
 
   return (
     <GlassCard className="p-4 sm:p-5">
+      {reminderBanner &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="fixed inset-x-4 top-4 z-[10001] mx-auto flex max-w-xl items-start justify-between gap-3 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-primary)] shadow-2xl backdrop-blur-xl"
+          >
+            <p className="min-w-0 flex-1">{reminderBanner}</p>
+            <button
+              type="button"
+              aria-label="Dismiss reminder alert"
+              onClick={() => setReminderBanner(null)}
+              className="shrink-0 rounded-full p-1 text-[var(--text-secondary)] hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>,
+          document.body,
+        )}
       <div>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -691,41 +758,35 @@ export function DailyAlertCard() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-nowrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => void handleToggleNotify()}
                   aria-pressed={alertNotifyEnabled}
-                  className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/15 px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                  className="inline-flex h-10 min-w-[130px] items-center justify-center whitespace-nowrap rounded-full border border-[var(--glass-border)] bg-white/15 px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
                 >
                   {alertNotifyEnabled ? 'Reminder On' : 'Notify Me'}
                 </button>
-                <div className="flex flex-col items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => void handleTestNotification()}
-                    className="min-h-[44px] rounded-full border border-[var(--glass-border)] bg-white/10 px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
-                  >
-                    Test Notification
-                  </button>
-                  {testNotificationStatus && (
-                    <p
-                      role="status"
-                      className="max-w-56 text-center text-[11px] text-[var(--text-muted)]"
-                    >
-                      {testNotificationStatus}
-                    </p>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleTestNotification()}
+                  className="inline-flex h-10 min-w-[130px] items-center justify-center whitespace-nowrap rounded-full border border-[var(--glass-border)] bg-white/10 px-3.5 text-xs font-semibold text-[var(--text-secondary)] transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aqi-accent)]"
+                >
+                  Test Notification
+                </button>
               </div>
             </div>
             <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
               Fires automatically while AirNest is open or in the background; if fully closed,
               delivers as soon as you reopen.
             </p>
-            {notifyHint && (
-              <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{notifyHint}</p>
-            )}
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-1.5 min-h-[20px] text-[11px] text-[var(--text-muted)]"
+            >
+              {testNotificationStatus ?? notifyHint ?? ' '}
+            </p>
           </div>
         )}
       </div>
