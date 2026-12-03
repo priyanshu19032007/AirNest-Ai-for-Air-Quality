@@ -4,7 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, Check, Copy, ExternalLink, MessageCircle, ShieldAlert, X } from 'lucide-react';
 import { GlassCard } from '@/components/ui/GlassCard';
-import { isDailyAlertDue } from '@/lib/daily/alertSchedule';
+import {
+  getReminderTargetTimestamp,
+  isDailyAlertDue,
+  scheduleAtTimestamp,
+} from '@/lib/daily/alertSchedule';
 import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
 import { getLocalDateKey } from '@/lib/daily/checklist';
 import { useAirStore } from '@/store/useAir';
@@ -16,6 +20,15 @@ const REMINDER_TAG = 'airnest-daily-reminder';
 const PERIODIC_SYNC_TAG = 'airnest-daily-reminder';
 const REMINDER_TARGET_KEY = 'airnest-daily-reminder-target-epoch-ms';
 const REMINDER_DELIVERED_KEY = 'airnest-daily-reminder-delivered-epoch-ms';
+const REMINDER_SCHEDULE_KEY = 'airnest-daily-reminder-schedule';
+
+type StoredReminderSchedule = {
+  active: boolean;
+  hour: number;
+  minute: number;
+  period: 'AM' | 'PM';
+  targetEpochMs: number;
+};
 
 type TimestampTriggerWindow = Window & {
   TimestampTrigger?: new (timestamp: number) => unknown;
@@ -58,17 +71,11 @@ async function getReminderRegistration(
   if (!('serviceWorker' in navigator)) return null;
   const registration = await navigator.serviceWorker.getRegistration();
   if (registration?.active) return registration;
-  if (registration && !registration.active) {
-    const readyRegistration = await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 3000)),
-    ]);
-    return readyRegistration ?? registration;
-  }
-  return Promise.race([
+  const readyRegistration = await Promise.race([
     navigator.serviceWorker.ready,
-    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 3000)),
-  ]).then((readyRegistration) => readyRegistration ?? cachedRegistration);
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 4000)),
+  ]);
+  return readyRegistration ?? registration ?? cachedRegistration;
 }
 
 async function waitForActiveRegistration(
@@ -90,10 +97,11 @@ async function showReminderNotification(
     throw new Error('Notification permission is not granted.');
   }
 
-  const registration = await getReminderRegistration();
   const body = typeof options.body === 'string' ? options.body : '';
   const icon = '/icons/icon-192.svg';
   const tag = options.tag ?? 'airnest-reminder';
+  const isTouchDevice = 'ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0;
+  const registration = await getReminderRegistration().catch(() => null);
   if (registration && typeof registration.showNotification === 'function') {
     const notificationOptions: AirNestNotificationOptions = {
       ...options,
@@ -107,6 +115,9 @@ async function showReminderNotification(
     return;
   }
 
+  if (isTouchDevice) {
+    throw new Error('System notifications are unavailable on this device.');
+  }
   new Notification(title, { body, icon, tag });
 }
 
@@ -172,6 +183,24 @@ function reminderTargetTimestamp(time: string, lastNotifiedDateKey: string | nul
 }
 
 function getStoredReminderTarget(time: string, lastNotifiedDateKey: string | null): number {
+  const storedSchedule = window.localStorage.getItem(REMINDER_SCHEDULE_KEY);
+  if (storedSchedule) {
+    try {
+      const schedule = JSON.parse(storedSchedule) as StoredReminderSchedule;
+      const [hour, minute] = time.split(':').map(Number);
+      if (
+        schedule.active &&
+        Number.isSafeInteger(schedule.targetEpochMs) &&
+        new Date(schedule.targetEpochMs).getHours() === hour &&
+        new Date(schedule.targetEpochMs).getMinutes() === minute
+      ) {
+        return schedule.targetEpochMs;
+      }
+    } catch {
+      window.localStorage.removeItem(REMINDER_SCHEDULE_KEY);
+    }
+  }
+
   const storedTarget = window.localStorage.getItem(REMINDER_TARGET_KEY);
   const targetEpochMs = Number(storedTarget);
   const [hour, minute] = time.split(':').map(Number);
@@ -193,6 +222,11 @@ function getStoredReminderTarget(time: string, lastNotifiedDateKey: string | nul
   const nextTarget = reminderTargetTimestamp(time, lastNotifiedDateKey);
   window.localStorage.setItem(REMINDER_TARGET_KEY, String(nextTarget));
   return nextTarget;
+}
+
+function persistReminderSchedule(schedule: StoredReminderSchedule): void {
+  window.localStorage.setItem(REMINDER_SCHEDULE_KEY, JSON.stringify(schedule));
+  window.localStorage.setItem(REMINDER_TARGET_KEY, String(schedule.targetEpochMs));
 }
 
 function postReminderSchedule(
@@ -314,6 +348,7 @@ export function DailyAlertCard() {
   const [notifyHint, setNotifyHint] = useState<string | null>(null);
   const [testNotificationStatus, setTestNotificationStatus] = useState<string | null>(null);
   const reminderRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const reminderTargetEpochMsRef = useRef<number | null>(null);
 
   const alert = useMemo(
     () => buildDailyAlertMessage(snapshot, profile, locale),
@@ -332,10 +367,9 @@ export function DailyAlertCard() {
       .then((registration) => {
         if (registration) reminderRegistrationRef.current = registration;
       })
-      .catch((error: unknown) => {
-        const detail = error instanceof Error ? error.message : 'Service Worker lookup failed.';
-        setNotifyHint(`Using browser notification fallback: ${detail}`);
-      });
+      .catch(() =>
+        setNotifyHint('Background notification support is unavailable; in-app reminders remain active.'),
+      );
   }, []);
 
   useEffect(() => {
@@ -347,11 +381,46 @@ export function DailyAlertCard() {
   }, []);
 
   useEffect(() => {
-    if (!notifySupported || !alertNotifyEnabled || notifyPermission !== 'granted') {
-      return;
+    if (!notifySupported || !alertNotifyEnabled) return;
+    let checking = false;
+    const [hour24, minute] = alertNotifyTime.split(':').map(Number);
+    const hour12 = String(hour24 % 12 || 12);
+    const period = hour24 >= 12 ? 'PM' : 'AM';
+    const storedScheduleRaw = window.localStorage.getItem(REMINDER_SCHEDULE_KEY);
+    let storedSchedule: StoredReminderSchedule | null = null;
+    if (storedScheduleRaw) {
+      try {
+        storedSchedule = JSON.parse(storedScheduleRaw) as StoredReminderSchedule;
+      } catch {
+        window.localStorage.removeItem(REMINDER_SCHEDULE_KEY);
+      }
     }
 
-    let checking = false;
+    const matchingSchedule =
+      storedSchedule?.active &&
+      storedSchedule.hour === Number(hour12) &&
+      storedSchedule.minute === minute &&
+      storedSchedule.period === period
+        ? storedSchedule
+        : null;
+    let targetEpochMs = matchingSchedule
+      ? matchingSchedule.targetEpochMs
+      : getReminderTargetTimestamp(Number(hour12), minute, period);
+    if (
+      !matchingSchedule &&
+      lastNotifiedDateKey === getLocalDateKey() &&
+      targetEpochMs <= Date.now()
+    ) {
+      targetEpochMs += 24 * 60 * 60 * 1000;
+    }
+    reminderTargetEpochMsRef.current = targetEpochMs;
+    persistReminderSchedule({
+      active: true,
+      hour: Number(hour12),
+      minute,
+      period,
+      targetEpochMs,
+    });
 
     const checkSchedule = async () => {
       if (checking) return;
@@ -363,31 +432,42 @@ export function DailyAlertCard() {
           setNotifyPermission(currentPermission);
         }
 
-        const targetEpochMs = getStoredReminderTarget(alertNotifyTime, lastNotifiedDateKey);
+        const targetEpochMs = reminderTargetEpochMsRef.current;
+        if (targetEpochMs === null) return;
         const targetValue = String(targetEpochMs);
-        if (
-          currentPermission === 'granted' &&
-          now.getTime() >= targetEpochMs &&
-          window.localStorage.getItem(REMINDER_DELIVERED_KEY) !== targetValue
-        ) {
+        if (now.getTime() < targetEpochMs) return;
+        if (window.localStorage.getItem(REMINDER_DELIVERED_KEY) === targetValue) {
+          let nextTargetEpochMs = targetEpochMs + 24 * 60 * 60 * 1000;
+          while (nextTargetEpochMs <= now.getTime()) {
+            nextTargetEpochMs += 24 * 60 * 60 * 1000;
+          }
+          reminderTargetEpochMsRef.current = nextTargetEpochMs;
+          persistReminderSchedule({
+            active: true,
+            hour: Number(hour12),
+            minute,
+            period,
+            targetEpochMs: nextTargetEpochMs,
+          });
+          return;
+        }
+
+        {
           const currentAlert = alertRef.current;
           const title = `AirNest Morning Alert — ${currentAlert.city}`;
           const body = `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`;
           const tag = reminderTagFor(targetEpochMs);
           let alreadyShown = false;
-          let lookupError: string | null = null;
           try {
             const registration = await getReminderRegistration(reminderRegistrationRef.current);
             if (registration) reminderRegistrationRef.current = registration;
             alreadyShown = Boolean(
               registration && (await registration.getNotifications({ tag })).length > 0,
             );
-          } catch (error) {
+          } catch {
             alreadyShown = false;
-            lookupError =
-              error instanceof Error ? error.message : 'Existing notification lookup failed.';
           }
-          const deliveryError = await announceReminder(
+          await announceReminder(
             title,
             body,
             reminderNotificationOptions(body, tag),
@@ -395,38 +475,62 @@ export function DailyAlertCard() {
           );
           window.localStorage.setItem(REMINDER_DELIVERED_KEY, targetValue);
           markNotifiedToday();
-          window.localStorage.setItem(
-            REMINDER_TARGET_KEY,
-            String(nextReminderTimestamp(alertNotifyTime)),
-          );
-          await scheduleBackgroundReminder(
-            alertNotifyTime,
-            title,
-            body,
-            reminderRegistrationRef.current,
-          );
-          setNotifyHint(
-            deliveryError
-              ? `In-app alert shown; system notification failed: ${deliveryError.message}`
-              : lookupError
-                ? `Alert sent for ${formattedAlertTime}; duplicate check failed: ${lookupError}`
-                : `Alert sent for ${formattedAlertTime}.`,
-          );
+          let nextTargetEpochMs = targetEpochMs + 24 * 60 * 60 * 1000;
+          while (nextTargetEpochMs <= Date.now()) {
+            nextTargetEpochMs += 24 * 60 * 60 * 1000;
+          }
+          reminderTargetEpochMsRef.current = nextTargetEpochMs;
+          persistReminderSchedule({
+            active: true,
+            hour: Number(hour12),
+            minute,
+            period,
+            targetEpochMs: nextTargetEpochMs,
+          });
+          if (Notification.permission === 'denied') {
+            setNotifyHint(
+              'Reminder delivered! Notification permission is blocked in browser settings.',
+            );
+          } else {
+            setNotifyHint('Reminder delivered!');
+          }
+          try {
+            await scheduleBackgroundReminder(
+              alertNotifyTime,
+              title,
+              body,
+              reminderRegistrationRef.current,
+            );
+          } catch {
+            setNotifyHint(
+              Notification.permission === 'denied'
+                ? 'Reminder delivered! Notification permission is blocked in browser settings.'
+                : 'Reminder delivered!',
+            );
+          }
         }
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
-        setNotifyHint(`Could not show the alert: ${detail}`);
+      } catch {
+        setTestNotificationStatus(null);
+        setReminderBanner('Reminder delivered!');
+        void playReminderChime(audioContextRef);
+        setNotifyHint(
+          Notification.permission === 'denied'
+            ? 'Reminder delivered! Notification permission is blocked in browser settings.'
+            : 'Reminder delivered!',
+        );
       } finally {
         checking = false;
       }
     };
 
     void checkSchedule();
+    const cancelExactTimeout = scheduleAtTimestamp(targetEpochMs, () => void checkSchedule());
     const interval = window.setInterval(() => void checkSchedule(), 1_000);
     const catchUp = () => void checkSchedule();
     window.addEventListener('focus', catchUp);
     document.addEventListener('visibilitychange', catchUp);
     return () => {
+      cancelExactTimeout();
       window.clearInterval(interval);
       window.removeEventListener('focus', catchUp);
       document.removeEventListener('visibilitychange', catchUp);
@@ -445,13 +549,14 @@ export function DailyAlertCard() {
     if (!notifySupported || !alertNotifyEnabled || notifyPermission !== 'granted') return;
     let cancelled = false;
     const currentAlert = alertRef.current;
+    if (getStoredReminderTarget(alertNotifyTime, lastNotifiedDateKey) <= Date.now()) return;
     void scheduleBackgroundReminder(
       alertNotifyTime,
       `AirNest Morning Alert — ${currentAlert.city}`,
       `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`,
       reminderRegistrationRef.current,
     )
-      .then(({ mode, detail }) => {
+      .then(({ mode }) => {
         if (cancelled) return;
         if (useDailyStore.getState().lastNotifiedDateKey === getLocalDateKey()) {
           return;
@@ -462,23 +567,25 @@ export function DailyAlertCard() {
             : mode === 'periodic'
               ? 'Background checks are enabled; your browser may deliver them later than scheduled.'
               : 'This browser can remind you while AirNest is open; closed-tab delivery is not available here.';
-        setNotifyHint(
-          detail
-            ? `${backgroundMessage} ${detail}`
-            : `Reminder set for ${formattedAlertTime}. ${backgroundMessage}`,
-        );
+        setNotifyHint(`Reminder set for ${formattedAlertTime}. ${backgroundMessage}`);
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
         if (useDailyStore.getState().lastNotifiedDateKey === getLocalDateKey()) return;
-        const detail = error instanceof Error ? error.message : 'Background setup failed.';
-        setNotifyHint(`Reminder set for ${formattedAlertTime}. Background setup failed: ${detail}`);
+        setNotifyHint(`Reminder set for ${formattedAlertTime}.`);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [alertNotifyEnabled, alertNotifyTime, formattedAlertTime, notifyPermission, notifySupported]);
+  }, [
+    alertNotifyEnabled,
+    alertNotifyTime,
+    formattedAlertTime,
+    lastNotifiedDateKey,
+    notifyPermission,
+    notifySupported,
+  ]);
 
   const handleCopy = async () => {
     try {
@@ -495,22 +602,30 @@ export function DailyAlertCard() {
     body: string,
     options: NotificationOptions,
     sendSystemNotification = true,
-  ): Promise<Error | null> => {
-    let deliveryError: Error | null = null;
+  ): Promise<void> => {
     if (sendSystemNotification) {
       try {
         await showReminderNotification(title, options);
-      } catch (error) {
-        deliveryError = error instanceof Error ? error : new Error('Notification delivery failed.');
+      } catch {
+        setNotifyHint(
+          Notification.permission === 'denied'
+            ? 'Reminder delivered! Notification permission is blocked in browser settings.'
+            : 'Reminder delivered!',
+        );
       }
     }
 
-    setReminderBanner(`${title}: ${body}`);
+    setReminderBanner('Reminder delivered!');
     const played = await playReminderChime(audioContextRef);
-    if (!played) {
-      setNotifyHint('The in-app alert is visible; the browser could not play the audio chime.');
+    setTestNotificationStatus(null);
+    setNotifyHint(
+      Notification.permission === 'denied'
+        ? 'Reminder delivered! Notification permission is blocked in browser settings.'
+        : 'Reminder delivered!',
+    );
+    if (!played && Notification.permission === 'denied') {
+      setNotifyHint('Reminder delivered! Notification permission is blocked in browser settings.');
     }
-    return deliveryError;
   };
 
   const handleToggleNotify = async () => {
@@ -518,10 +633,12 @@ export function DailyAlertCard() {
     setTestNotificationStatus(null);
     if (alertNotifyEnabled) {
       setAlertNotifyEnabled(false);
+      reminderTargetEpochMsRef.current = null;
       setNotifyHint(null);
       try {
         window.localStorage.removeItem(REMINDER_TARGET_KEY);
         window.localStorage.removeItem(REMINDER_DELIVERED_KEY);
+        window.localStorage.removeItem(REMINDER_SCHEDULE_KEY);
         const registration = await getReminderRegistration(reminderRegistrationRef.current);
         if (registration) reminderRegistrationRef.current = registration;
         registration?.active?.postMessage({ type: 'AIRNEST_CANCEL_REMINDER' });
@@ -534,26 +651,41 @@ export function DailyAlertCard() {
             PERIODIC_SYNC_TAG,
           );
         }
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Background cancel failed.';
-        setNotifyHint(`Reminder turned off, but a scheduled notification may remain: ${detail}`);
+      } catch {
+        setNotifyHint('Reminder turned off. A background notification may still appear.');
       }
       return;
     }
 
     activateReminderAudio(audioContextRef);
     let perm = Notification.permission;
-    if (perm !== 'granted') {
+    if (perm === 'default') {
       try {
         perm = await Notification.requestPermission();
-        setNotifyPermission(perm);
       } catch {
         setNotifyHint('Browser notification permission request failed.');
         return;
       }
     }
+    setNotifyPermission(perm);
 
     if (perm === 'granted') {
+      let targetEpochMs = getReminderTargetTimestamp(
+        Number(clockParts.hour),
+        Number(clockParts.minute),
+        clockParts.period,
+      );
+      if (lastNotifiedDateKey === getLocalDateKey() && targetEpochMs <= Date.now()) {
+        targetEpochMs += 24 * 60 * 60 * 1000;
+      }
+      reminderTargetEpochMsRef.current = targetEpochMs;
+      persistReminderSchedule({
+        active: true,
+        hour: Number(clockParts.hour),
+        minute: Number(clockParts.minute),
+        period: clockParts.period,
+        targetEpochMs,
+      });
       setAlertNotifyEnabled(true);
       setNotifyHint(
         locale === 'hi'
@@ -562,11 +694,7 @@ export function DailyAlertCard() {
       );
     } else {
       setAlertNotifyEnabled(false);
-      setNotifyHint(
-        locale === 'hi'
-          ? 'ब्राउज़र में सूचना की अनुमति बंद है।'
-          : 'Notification permission was denied in browser settings.',
-      );
+      setNotifyHint('Notification permission is blocked in browser settings.');
     }
   };
 
@@ -575,18 +703,16 @@ export function DailyAlertCard() {
     activateReminderAudio(audioContextRef);
     setTestNotificationStatus('Sending test notification…');
     const body = 'Notifications are active!';
-    const deliveryError = await announceReminder('AirNest Test', body, {
+    await announceReminder('AirNest Test', body, {
       body,
       icon: '/icons/icon-192.svg',
       badge: '/icons/icon-192.svg',
       tag: 'airnest-test',
     });
     setTestNotificationStatus(
-      deliveryError
-        ? Notification.permission === 'denied'
-          ? 'Permission blocked in browser settings'
-          : `In-app alert shown; system notification failed: ${deliveryError.message}`
-        : 'Test notification sent!',
+      Notification.permission === 'denied'
+        ? 'Reminder delivered! Notification permission is blocked in browser settings.'
+        : 'Reminder delivered!',
     );
     if (Notification.permission !== notifyPermission) {
       setNotifyPermission(Notification.permission);

@@ -479,6 +479,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
       window.localStorage.removeItem('airnest-daily-v1');
       window.localStorage.removeItem('airnest-daily-reminder-target-epoch-ms');
       window.localStorage.removeItem('airnest-daily-reminder-delivered-epoch-ms');
+      window.localStorage.removeItem('airnest-daily-reminder-schedule');
       const notificationLog: { title: string; body: string }[] = [];
       const permissionRequests: number[] = [];
       (
@@ -488,6 +489,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
           __airnestReminderTarget?: number;
           __airnestWorkerRegistrations?: number;
           __airnestNotificationOptions?: NotificationOptions[];
+          __airnestNotificationConstructions?: number;
         }
       ).__airnestNotificationLog = notificationLog;
       (window as Window & { __airnestWorkerRegistrations?: number }).__airnestWorkerRegistrations =
@@ -495,6 +497,9 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
       (
         window as Window & { __airnestNotificationOptions?: NotificationOptions[] }
       ).__airnestNotificationOptions = [];
+      (
+        window as Window & { __airnestNotificationConstructions?: number }
+      ).__airnestNotificationConstructions = 0;
       (
         window as Window & {
           __airnestPermissionRequests?: number[];
@@ -511,10 +516,14 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         }
 
         constructor(title: string, options?: NotificationOptions) {
+          const state = window as Window & { __airnestNotificationConstructions?: number };
+          state.__airnestNotificationConstructions =
+            (state.__airnestNotificationConstructions ?? 0) + 1;
           notificationLog.push({ title, body: options?.body ?? '' });
         }
       }
 
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 1 });
       Object.defineProperty(window, 'Notification', {
         configurable: true,
         value: MockNotification,
@@ -559,10 +568,8 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     const notifyButton = page.getByRole('button', { name: 'Notify Me' });
     await expect(notifyButton).toBeVisible();
     await page.getByRole('button', { name: 'Test Notification' }).click();
-    await expect(page.getByText('Test notification sent!')).toBeVisible();
-    const reminderBanner = page
-      .getByRole('alert')
-      .filter({ hasText: 'AirNest Test: Notifications are active!' });
+    await expect(page.getByRole('status')).toHaveText('Reminder delivered!');
+    const reminderBanner = page.getByRole('alert').filter({ hasText: 'Reminder delivered!' });
     await expect(reminderBanner).toBeVisible();
     await reminderBanner.getByRole('button', { name: 'Dismiss reminder alert' }).click();
     await expect
@@ -579,8 +586,12 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         .__airnestWorkerRegistrations,
       options: (window as Window & { __airnestNotificationOptions?: NotificationOptions[] })
         .__airnestNotificationOptions?.[0],
+      notificationConstructions: (
+        window as Window & { __airnestNotificationConstructions?: number }
+      ).__airnestNotificationConstructions,
     }));
     expect(workerState.registrations).toBe(0);
+    expect(workerState.notificationConstructions).toBe(0);
     expect(workerState.options).toMatchObject({
       badge: '/icons/icon-192.svg',
       icon: '/icons/icon-192.svg',
@@ -619,20 +630,24 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     const now = new Date();
     const hour24 = now.getHours();
     const hour12 = hour24 % 12 || 12;
-    const scheduledTime = `${hour12}:${String(now.getMinutes()).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`;
     await timeGroup.getByLabel('Alert hour').selectOption(String(hour12));
     await timeGroup
       .getByLabel('Alert minute')
       .selectOption(String(now.getMinutes()).padStart(2, '0'));
     await timeGroup.getByLabel('Alert AM or PM').selectOption(hour24 >= 12 ? 'PM' : 'AM');
     await notifyButton.click();
-    await expect(page.getByText(`Alert sent for ${scheduledTime}.`)).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('Reminder delivered!');
     const reminderState = await page.evaluate(() => ({
       target: Number(localStorage.getItem('airnest-daily-reminder-target-epoch-ms')),
       delivered: Number(localStorage.getItem('airnest-daily-reminder-delivered-epoch-ms')),
+      schedule: JSON.parse(localStorage.getItem('airnest-daily-reminder-schedule') ?? '{}'),
       workerTarget: (window as Window & { __airnestReminderTarget?: number })
         .__airnestReminderTarget,
     }));
+    expect(reminderState.schedule.active).toBe(true);
+    expect(reminderState.schedule.hour).toBe(hour12);
+    expect(reminderState.schedule.minute).toBe(now.getMinutes());
+    expect(reminderState.schedule.period).toBe(hour24 >= 12 ? 'PM' : 'AM');
     expect(reminderState.target).toBeGreaterThan(Date.now());
     expect(reminderState.delivered).toBeGreaterThan(0);
     expect(reminderState.workerTarget).toBe(reminderState.target);

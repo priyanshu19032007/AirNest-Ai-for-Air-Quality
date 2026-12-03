@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDemoDelhiWinterSnapshot } from '@/lib/demoData';
 import {
   AQI_THRESHOLDS,
@@ -7,7 +7,11 @@ import {
   VOICE_BRIEF_LIMITS,
 } from '@/lib/constants';
 import { buildDailyAlertMessage } from '@/lib/daily/alertMessage';
-import { isDailyAlertDue } from '@/lib/daily/alertSchedule';
+import {
+  getReminderTargetTimestamp,
+  isDailyAlertDue,
+  scheduleAtTimestamp,
+} from '@/lib/daily/alertSchedule';
 import {
   normalizeStreakForDate,
   selectDailyChecklistTasks,
@@ -59,6 +63,10 @@ function makeSnapshot(usAqi: number): AirSnapshot {
 }
 
 describe('Daily Features D1-D7 pure modules', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('D1: generates rule-based alert across locales and encodes WhatsApp URL', () => {
     const snap = makeSnapshot(180);
     const en = buildDailyAlertMessage(snap, DEMO_PROFILE, 'en');
@@ -95,6 +103,32 @@ describe('Daily Features D1-D7 pure modules', () => {
       expect(summary.split('\n')).toHaveLength(5);
       expect(summary).toContain(snapshot.location.name);
     }
+  });
+
+  it('D1: fires the reminder at its exact 12-hour scheduled timestamp', () => {
+    const now = new Date(2026, 11, 3, 7, 29, 59, 999);
+    const targetEpochMs = getReminderTargetTimestamp(7, 30, 'AM', now.getTime());
+    let firedAt: number | null = null;
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+
+    const cancel = scheduleAtTimestamp(targetEpochMs, () => {
+      firedAt = Date.now();
+    });
+
+    vi.advanceTimersByTime(0);
+    expect(firedAt).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(firedAt).toBe(targetEpochMs);
+    cancel();
+
+    const noon = new Date(2026, 11, 3, 7, 0).getTime();
+    expect(getReminderTargetTimestamp(12, 0, 'AM', noon)).toBe(
+      new Date(2026, 11, 4, 0, 0).getTime(),
+    );
+    expect(getReminderTargetTimestamp(12, 0, 'PM', noon)).toBe(
+      new Date(2026, 11, 3, 12, 0).getTime(),
+    );
   });
 
   it('D2: picks 3-5 tasks matching rules and resets streak if a day is missed', () => {
