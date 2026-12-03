@@ -22,7 +22,10 @@ type TimestampTriggerWindow = Window & {
 };
 
 type ScheduledNotificationOptions = NotificationOptions & { showTrigger: unknown };
-type AirNestNotificationOptions = NotificationOptions & { vibrate?: number[] };
+type AirNestNotificationOptions = NotificationOptions & {
+  renotify?: boolean;
+  vibrate?: number[];
+};
 
 type PeriodicSyncRegistration = ServiceWorkerRegistration & {
   periodicSync?: {
@@ -50,57 +53,61 @@ function reminderTagFor(timestamp: number): string {
 }
 
 async function getReminderRegistration(
-  cachedRegistration: ServiceWorkerRegistration | null,
+  cachedRegistration: ServiceWorkerRegistration | null = null,
 ): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
-  const registration = await navigator.serviceWorker.getRegistration('/sw.js');
-  return registration ?? cachedRegistration;
-}
-
-function isMobileBrowser(): boolean {
-  return (
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (registration?.active) return registration;
+  if (registration && !registration.active) {
+    const readyRegistration = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 3000)),
+    ]);
+    return readyRegistration ?? registration;
+  }
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 3000)),
+  ]).then((readyRegistration) => readyRegistration ?? cachedRegistration);
 }
 
 async function waitForActiveRegistration(
   registration: ServiceWorkerRegistration | null,
 ): Promise<ServiceWorkerRegistration | null> {
   if (registration?.active) return registration;
-  if (!isMobileBrowser() || !('serviceWorker' in navigator)) return null;
-
-  const readyRegistration = await Promise.race([
-    navigator.serviceWorker.ready,
-    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 600)),
-  ]);
-  return readyRegistration?.active ? readyRegistration : registration?.active ? registration : null;
+  const readyRegistration = await getReminderRegistration(registration);
+  return readyRegistration?.active ? readyRegistration : null;
 }
 
 async function showReminderNotification(
-  registration: ServiceWorkerRegistration | null,
   title: string,
   options: NotificationOptions,
 ): Promise<void> {
-  if (registration?.active) {
-    await registration.showNotification(title, options);
+  if (Notification.permission === 'default') {
+    await Notification.requestPermission();
+  }
+  if (Notification.permission !== 'granted') {
+    throw new Error('Notification permission is not granted.');
+  }
+
+  const registration = await getReminderRegistration();
+  const body = typeof options.body === 'string' ? options.body : '';
+  const icon = '/icons/icon-192.svg';
+  const tag = options.tag ?? 'airnest-reminder';
+  if (registration && typeof registration.showNotification === 'function') {
+    const notificationOptions: AirNestNotificationOptions = {
+      ...options,
+      body,
+      icon,
+      badge: icon,
+      tag,
+      renotify: true,
+    };
+    await registration.showNotification(title, notificationOptions);
     return;
   }
 
-  if (isMobileBrowser()) {
-    const activeRegistration = await waitForActiveRegistration(registration);
-    if (!activeRegistration) {
-      throw new Error('Service Worker is not active; mobile notifications are unavailable.');
-    }
-    await activeRegistration.showNotification(title, options);
-    return;
-  }
-
-  try {
-    new Notification(title, options);
-  } catch (error) {
-    throw error;
-  }
+  new Notification(title, { body, icon, tag });
 }
 
 function reminderNotificationOptions(body: string, tag = REMINDER_TAG): AirNestNotificationOptions {
@@ -307,8 +314,6 @@ export function DailyAlertCard() {
   const [notifyHint, setNotifyHint] = useState<string | null>(null);
   const [testNotificationStatus, setTestNotificationStatus] = useState<string | null>(null);
   const reminderRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
-  const registrationStartedRef = useRef(false);
-  const registrationErrorRef = useRef<string | null>(null);
 
   const alert = useMemo(
     () => buildDailyAlertMessage(snapshot, profile, locale),
@@ -322,17 +327,14 @@ export function DailyAlertCard() {
   const [reminderBanner, setReminderBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || registrationStartedRef.current) return;
-    registrationStartedRef.current = true;
-    void navigator.serviceWorker
-      .register('/sw.js', { updateViaCache: 'none' })
+    if (!('serviceWorker' in navigator)) return;
+    void getReminderRegistration()
       .then((registration) => {
-        reminderRegistrationRef.current = registration;
-        registrationErrorRef.current = null;
+        if (registration) reminderRegistrationRef.current = registration;
       })
       .catch((error: unknown) => {
-        registrationErrorRef.current =
-          error instanceof Error ? error.message : 'Service Worker registration failed.';
+        const detail = error instanceof Error ? error.message : 'Service Worker lookup failed.';
+        setNotifyHint(`Using browser notification fallback: ${detail}`);
       });
   }, []);
 
@@ -372,37 +374,44 @@ export function DailyAlertCard() {
           const title = `AirNest Morning Alert — ${currentAlert.city}`;
           const body = `AQI ${currentAlert.usAqi} (${currentAlert.categoryLabel}). ${currentAlert.kidsAdvice}`;
           const tag = reminderTagFor(targetEpochMs);
-          const registration = await getReminderRegistration(reminderRegistrationRef.current);
-          if (registration) reminderRegistrationRef.current = registration;
-          const alreadyShown = registration ? await registration.getNotifications({ tag }) : [];
-          if (alreadyShown.length === 0) {
-            await showReminderNotification(
-              registration,
-              title,
-              reminderNotificationOptions(body, tag),
+          let alreadyShown = false;
+          let lookupError: string | null = null;
+          try {
+            const registration = await getReminderRegistration(reminderRegistrationRef.current);
+            if (registration) reminderRegistrationRef.current = registration;
+            alreadyShown = Boolean(
+              registration && (await registration.getNotifications({ tag })).length > 0,
             );
+          } catch (error) {
+            alreadyShown = false;
+            lookupError =
+              error instanceof Error ? error.message : 'Existing notification lookup failed.';
           }
+          const deliveryError = await announceReminder(
+            title,
+            body,
+            reminderNotificationOptions(body, tag),
+            !alreadyShown,
+          );
           window.localStorage.setItem(REMINDER_DELIVERED_KEY, targetValue);
           markNotifiedToday();
           window.localStorage.setItem(
             REMINDER_TARGET_KEY,
             String(nextReminderTimestamp(alertNotifyTime)),
           );
-          setReminderBanner(`${title}: ${body}`);
-          void playReminderChime(audioContextRef).then((played) => {
-            if (!played) {
-              setNotifyHint(
-                'In-app reminder is visible; the browser could not play the audio chime.',
-              );
-            }
-          });
           await scheduleBackgroundReminder(
             alertNotifyTime,
             title,
             body,
             reminderRegistrationRef.current,
           );
-          setNotifyHint(`Alert sent for ${formattedAlertTime}.`);
+          setNotifyHint(
+            deliveryError
+              ? `In-app alert shown; system notification failed: ${deliveryError.message}`
+              : lookupError
+                ? `Alert sent for ${formattedAlertTime}; duplicate check failed: ${lookupError}`
+                : `Alert sent for ${formattedAlertTime}.`,
+          );
         }
       } catch (error) {
         const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
@@ -481,6 +490,29 @@ export function DailyAlertCard() {
     }
   };
 
+  const announceReminder = async (
+    title: string,
+    body: string,
+    options: NotificationOptions,
+    sendSystemNotification = true,
+  ): Promise<Error | null> => {
+    let deliveryError: Error | null = null;
+    if (sendSystemNotification) {
+      try {
+        await showReminderNotification(title, options);
+      } catch (error) {
+        deliveryError = error instanceof Error ? error : new Error('Notification delivery failed.');
+      }
+    }
+
+    setReminderBanner(`${title}: ${body}`);
+    const played = await playReminderChime(audioContextRef);
+    if (!played) {
+      setNotifyHint('The in-app alert is visible; the browser could not play the audio chime.');
+    }
+    return deliveryError;
+  };
+
   const handleToggleNotify = async () => {
     if (!notifySupported) return;
     setTestNotificationStatus(null);
@@ -542,55 +574,22 @@ export function DailyAlertCard() {
     if (!notifySupported) return;
     activateReminderAudio(audioContextRef);
     setTestNotificationStatus('Sending test notification…');
-    if (Notification.permission !== 'granted') {
-      let permission: NotificationPermission;
-      try {
-        permission = await Notification.requestPermission();
-        setNotifyPermission(permission);
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : 'Permission request failed.';
-        setTestNotificationStatus(`Permission request failed: ${detail}`);
-        return;
-      }
-      if (permission !== 'granted') {
-        setTestNotificationStatus('Permission blocked in browser settings');
-        return;
-      }
-    }
-
-    let registration: ServiceWorkerRegistration | null;
-    try {
-      registration = await getReminderRegistration(reminderRegistrationRef.current);
-      if (registration) reminderRegistrationRef.current = registration;
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
-      setTestNotificationStatus(`Service Worker failed to register: ${detail}`);
-      return;
-    }
-
-    try {
-      const options: NotificationOptions = {
-        body: 'Notifications are active!',
-        icon: '/favicon.ico',
-        tag: 'airnest-test',
-      };
-      if (!registration && 'serviceWorker' in navigator && isMobileBrowser()) {
-        setTestNotificationStatus(
-          `Service Worker failed to register: ${registrationErrorRef.current ?? 'No registration is available.'}`,
-        );
-        return;
-      }
-      await showReminderNotification(registration, 'AirNest Test', options);
-      setTestNotificationStatus('Test notification sent!');
-      setReminderBanner('Test notification: Notifications are active!');
-      void playReminderChime(audioContextRef).then((played) => {
-        if (!played) {
-          setNotifyHint('The in-app alert is visible; the browser could not play the audio chime.');
-        }
-      });
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : 'Notification delivery failed.';
-      setTestNotificationStatus(`Could not send the test notification: ${detail}`);
+    const body = 'Notifications are active!';
+    const deliveryError = await announceReminder('AirNest Test', body, {
+      body,
+      icon: '/icons/icon-192.svg',
+      badge: '/icons/icon-192.svg',
+      tag: 'airnest-test',
+    });
+    setTestNotificationStatus(
+      deliveryError
+        ? Notification.permission === 'denied'
+          ? 'Permission blocked in browser settings'
+          : `In-app alert shown; system notification failed: ${deliveryError.message}`
+        : 'Test notification sent!',
+    );
+    if (Notification.permission !== notifyPermission) {
+      setNotifyPermission(Notification.permission);
     }
   };
 

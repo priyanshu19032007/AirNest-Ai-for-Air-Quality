@@ -486,8 +486,15 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
           __airnestNotificationLog?: { title: string; body: string }[];
           __airnestPermissionRequests?: number[];
           __airnestReminderTarget?: number;
+          __airnestWorkerRegistrations?: number;
+          __airnestNotificationOptions?: NotificationOptions[];
         }
       ).__airnestNotificationLog = notificationLog;
+      (window as Window & { __airnestWorkerRegistrations?: number }).__airnestWorkerRegistrations =
+        0;
+      (
+        window as Window & { __airnestNotificationOptions?: NotificationOptions[] }
+      ).__airnestNotificationOptions = [];
       (
         window as Window & {
           __airnestPermissionRequests?: number[];
@@ -525,12 +532,19 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         getNotifications: async () => [],
         showNotification: async (title: string, options?: NotificationOptions) => {
           notificationLog.push({ title, body: options?.body ?? '' });
+          (
+            window as Window & { __airnestNotificationOptions?: NotificationOptions[] }
+          ).__airnestNotificationOptions?.push(options ?? {});
         },
       };
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
         value: {
-          register: async () => registration,
+          register: async () => {
+            const state = window as Window & { __airnestWorkerRegistrations?: number };
+            state.__airnestWorkerRegistrations = (state.__airnestWorkerRegistrations ?? 0) + 1;
+            return registration;
+          },
           getRegistration: async () => registration,
           ready: Promise.resolve(registration),
         },
@@ -548,7 +562,7 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
     await expect(page.getByText('Test notification sent!')).toBeVisible();
     const reminderBanner = page
       .getByRole('alert')
-      .filter({ hasText: 'Test notification: Notifications are active!' });
+      .filter({ hasText: 'AirNest Test: Notifications are active!' });
     await expect(reminderBanner).toBeVisible();
     await reminderBanner.getByRole('button', { name: 'Dismiss reminder alert' }).click();
     await expect
@@ -560,6 +574,19 @@ test.describe('Responsive Matrix & Daily Toolkit D1-D7', () => {
         ),
       )
       .toBe(1);
+    const workerState = await page.evaluate(() => ({
+      registrations: (window as Window & { __airnestWorkerRegistrations?: number })
+        .__airnestWorkerRegistrations,
+      options: (window as Window & { __airnestNotificationOptions?: NotificationOptions[] })
+        .__airnestNotificationOptions?.[0],
+    }));
+    expect(workerState.registrations).toBe(0);
+    expect(workerState.options).toMatchObject({
+      badge: '/icons/icon-192.svg',
+      icon: '/icons/icon-192.svg',
+      renotify: true,
+      tag: 'airnest-test',
+    });
     await expect
       .poll(() =>
         page.evaluate(
