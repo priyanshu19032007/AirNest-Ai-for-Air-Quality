@@ -45,3 +45,4 @@ __pycache__/
 *.py[cod]
 .vercel
 .env*
+.aider*
