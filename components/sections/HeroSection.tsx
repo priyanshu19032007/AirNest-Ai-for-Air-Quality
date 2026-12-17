@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { getAqiMeta } from '@/lib/aqiMath';
 import { computeSkyState } from '@/lib/skyTime';
+import { findBestWindowFromHourly } from '@/lib/daily/alertMessage';
 import type { HourlyForecastPoint, Locale } from '@/lib/schema';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useAirStore } from '@/store/useAir';
@@ -203,9 +204,9 @@ export function HeroSection() {
   const isInversionAlert =
     snapshot.current.inversionRisk === 'High' || snapshot.current.inversionRisk === 'Severe';
 
-  const cleanestWindow = useMemo(
-    () => getCleanestDaytimeWindow(snapshot.hourly, snapshot.location.utcOffsetSeconds),
-    [snapshot.hourly, snapshot.location.utcOffsetSeconds],
+  const { label: cleanestWindow } = useMemo(
+    () => findBestWindowFromHourly(snapshot.hourly),
+    [snapshot.hourly],
   );
   const hasKids = profile.members.includes('kids');
   const primaryInsight = getHeroActionSentence(targetAqi, cleanestWindow, hasKids, locale);

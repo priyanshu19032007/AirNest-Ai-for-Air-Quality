@@ -39,7 +39,7 @@ Return ONLY valid JSON matching this schema (no markdown code fences):
     "cost": "e.g. ₹0–₹200",
     "effort": "Low" | "Medium" | "High",
     "dose": {
-      "person": "e.g. Aarav (Child)",
+      "person": "e.g. Child",
       "before": "e.g. 640 µg/day",
       "after": "e.g. 290 µg/day (est.)"
     },

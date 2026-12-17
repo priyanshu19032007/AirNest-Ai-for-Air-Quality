@@ -19,10 +19,19 @@ interface FamilyState {
   resetDefaults: () => void;
 }
 
+// Migration: rename any previously saved "Aarav" to "Child"
+function migrateFamilyMembers(members: FamilyDoseMember[]): FamilyDoseMember[] {
+  return members.map((m) => ({
+    ...m,
+    name: m.name === 'Aarav (Child)' ? 'Child' : m.name,
+    id: m.id === 'member-aarav' ? 'member-child' : m.id,
+  }));
+}
+
 const DEFAULT_FAMILY_MEMBERS: FamilyDoseMember[] = [
   {
-    id: 'member-aarav',
-    name: 'Aarav (Child)',
+    id: 'member-child',
+    name: 'Child',
     ageGroup: 'child',
     weightKg: 26,
     indoorHours: 21,
@@ -64,7 +73,7 @@ const DEFAULT_FAMILY_MEMBERS: FamilyDoseMember[] = [
 export const useFamilyStore = create<FamilyState>()(
   persist(
     (set) => ({
-      members: DEFAULT_FAMILY_MEMBERS,
+      members: migrateFamilyMembers(DEFAULT_FAMILY_MEMBERS),
 
       updateMember: (id, patch) =>
         set((state) => ({
@@ -97,7 +106,7 @@ export const useFamilyStore = create<FamilyState>()(
           })),
         })),
 
-      resetDefaults: () => set({ members: DEFAULT_FAMILY_MEMBERS }),
+      resetDefaults: () => set({ members: migrateFamilyMembers(DEFAULT_FAMILY_MEMBERS) }),
     }),
     {
       name: 'airnest-family-v1',

@@ -203,7 +203,7 @@ export function RoutineSection() {
                     <div className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-300">
                       <Clock className="h-4 w-4 shrink-0" />
                       <span>
-                        <strong>Best:</strong> {item.bestWindow}
+                        {item.status === 'AVOID' ? 'Stay indoors today' : item.bestWindow}
                       </span>
                     </div>
                     <p className="text-slate-700 dark:text-slate-300">

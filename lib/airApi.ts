@@ -755,7 +755,7 @@ export function buildCleanAirRoutine(
   return [
     {
       id: 'morning-walk',
-      activity: 'Morning Walk',
+      activity: 'Outdoor Walk',
       bestWindow: highSmog ? cleanestWindow : '7:00 AM – 8:30 AM',
       avoidWindow: worstWindow,
       status: extremeSmog ? 'AVOID' : highSmog ? 'CAUTION' : 'DO',
