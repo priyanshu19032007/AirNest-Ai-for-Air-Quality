@@ -130,4 +130,4 @@ The system prompt (`AIRNEST_BASE_SYSTEM_PROMPT` & `buildAssistantSystemPrompt`) 
 
 ---
 
-Built by **Priyanshu** • Deployed on [Vercel](https://air-nest-ai.vercel.app/)
+Built by **Team Astra** • Deployed on [Vercel](https://air-nest-ai.vercel.app/)
