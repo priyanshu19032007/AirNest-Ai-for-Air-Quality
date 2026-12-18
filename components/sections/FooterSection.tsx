@@ -56,7 +56,7 @@ export function FooterSection() {
 
           <div className="mt-4 flex justify-end">
             <span className="text-[11px] font-medium tracking-wide text-[var(--text-secondary)]">
-              ~Priyanshu
+              ~Team Astra
             </span>
           </div>
         </GlassCard>
