@@ -1,6 +1,6 @@
 <div align="center">
 
-# AirNest — Urban Air Quality Assistant
+# 🌿 AirNest — Urban Air Quality Assistant
 
 **Actionable daily guidance to protect families and communities from smog and air pollution.**
 
@@ -19,7 +19,7 @@
 
 <br>
 
-## Key Features
+## ✨ Key Features
 
 - **Action-First Advice & Guided Tour:** Displays a single, clear outdoor safety recommendation on the home screen, supported by a step-by-step tour for first-time users.
 - **Home Air Twin:** A room-by-room simulator demonstrating how closing windows, sealing doors, or running a purifier reduces indoor pollution, using clear Green, Yellow, and Red status indicators.
@@ -29,7 +29,7 @@
 
 <br>
 
-## System Architecture
+## 🏗️ System Architecture
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ flowchart LR
 
 <br>
 
-## Workflow
+## 🔄 Workflow
 
 1. **Quick Setup:** Users select their location and household profile (children, elderly, asthma, commute type), stored privately on-device.
 2. **Live Air Ingestion:** The app fetches real-time `PM2.5`, wind, and weather data from Open-Meteo, automatically falling back to offline demo mode if disconnected.
@@ -64,7 +64,7 @@ flowchart LR
 
 <br>
 
-## Feasibility, Viability, and Scalability
+## 📈 Feasibility, Viability, and Scalability
 
 | Pillar | Implementation |
 | :--- | :--- |
@@ -74,7 +74,7 @@ flowchart LR
 
 <br>
 
-## Social Impact
+## 🌍 Social Impact
 
 > [!IMPORTANT]
 > **Environmental & Community Impact**
@@ -85,7 +85,7 @@ flowchart LR
 
 <br>
 
-## Technical Reference
+## ⚙️ Technical Reference
 
 > [!NOTE]
 > **Core Stack & Standards**
@@ -109,7 +109,7 @@ npm run dev
 
 <br>
 
-## Team Astra
+## 👥 Team Astra
 
 | Member | Team |
 | :--- | :--- |
@@ -121,5 +121,5 @@ npm run dev
 ---
 
 <div align="center">
-  <sub>Deployed live on <a href="https://air-nest-ai.vercel.app/">Vercel</a> • AirNest by Team Astra</sub>
+  <sub>Deployed live on <a href="https://air-nest-ai.vercel.app/">Vercel</a> • AirNest by Team Astra 🍃</sub>
 </div>
