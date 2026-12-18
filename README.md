@@ -21,11 +21,11 @@
 
 ## ✨ $\color{#2E7D32}{\text{Key Features}}$
 
-- $\color{#0288D1}{\textbf{Action-First Advice \& Guided Tour:}}$ Displays one clear outdoor safety tip right on the home screen, supported by a step-by-step tour for first-time users.
+- $\color{#0288D1}{\textbf{Action-First Advice and Guided Tour:}}$ Displays one clear outdoor safety tip right on the home screen, supported by a step-by-step tour for first-time users.
 - $\color{#00897B}{\textbf{Home Air Twin:}}$ A room-by-room simulator showing how closing windows, sealing doors, or running a purifier lowers indoor pollution, with simple Green, Yellow, and Red indicators.
 - $\color{#E65100}{\textbf{Interactive Mohalla Map:}}$ A clickable street-level air quality map for cities, towns, and villages, paired with a one-click **Civic Action Letter** generator.
 - $\color{#6A1B9A}{\textbf{Multilingual AI Assistant:}}$ A floating chat (`gemini-3.5-flash-lite`) supporting **English, हिंदी, and Hinglish** for budget-aware fixes and greener daily swaps.
-- $\color{#2E7D32}{\textbf{48h Smog Time Machine \& Calendar Shield:}}$ Shows the safest hours to ventilate homes or step outside, and privately checks `.ics` calendars on-device for outdoor clashes.
+- $\color{#2E7D32}{\textbf{48h Smog Time Machine and Calendar Shield:}}$ Shows the safest hours to ventilate homes or step outside, and privately checks `.ics` calendars on-device for outdoor clashes.
 
 <br>
 
@@ -92,9 +92,9 @@ flowchart LR
 
 1. $\color{#2E7D32}{\textbf{Quick Setup:}}$ Users pick their city and household profile (children, elderly, asthma, commute style)—saved privately on their device.
 2. $\color{#00796B}{\textbf{Live Air Ingestion:}}$ The app fetches real-time `PM2.5`, wind, and weather data from Open-Meteo, switching smoothly to offline demo mode if disconnected.
-3. $\color{#0288D1}{\textbf{Health \& Exposure Math:}}$ Automatically computes **US EPA AQI**, **Daily Breath Budget**, and **Thermal Inversion Risk**.
+3. $\color{#0288D1}{\textbf{Health and Exposure Math:}}$ Automatically computes **US EPA AQI**, **Daily Breath Budget**, and **Thermal Inversion Risk**.
 4. $\color{#6A1B9A}{\textbf{Daily Action Plan:}}$ Users get one clear safety verdict, test indoor fixes in the Home Air Twin, and check safe window-opening hours.
-5. $\color{#E65100}{\textbf{AI \& Civic Action:}}$ Users ask the AI for low-cost fixes (`₹0` sealing to DIY purifiers) or generate a local civic complaint letter.
+5. $\color{#E65100}{\textbf{AI and Civic Action:}}$ Users ask the AI for low-cost fixes (`₹0` sealing to DIY purifiers) or generate a local civic complaint letter.
 
 <br>
 
